@@ -89,8 +89,28 @@ class LolliCommandsTest {
     }
 
     @Test
+    fun sceneModeGoldensAndParsing() {
+        assertEquals("AA EC 08 00 00 9E", FrameCodec.toHex(LolliCommands.gameStateQuery()))
+        assertEquals("AA EC 09 00 01 01 A1", FrameCodec.toHex(LolliCommands.setScene(SceneMode.GAME)))
+        assertEquals("AA EC 09 00 01 02 A2", FrameCodec.toHex(LolliCommands.setScene(SceneMode.SPACE)))
+        assertEquals("AA EC 09 00 01 00 A0", FrameCodec.toHex(LolliCommands.setScene(SceneMode.MUSIC)))
+        assertEquals(LolliResult.Ok(SceneMode.MUSIC), LolliCommands.parseGameState(FrameCodec.hexToBytes("00 06")))
+        assertEquals(LolliResult.Ok(SceneMode.GAME), LolliCommands.parseGameState(FrameCodec.hexToBytes("01 06")))
+        assertEquals(LolliResult.Ok(SceneMode.SPACE), LolliCommands.parseGameState(FrameCodec.hexToBytes("02 06")))
+        assertTrue(LolliCommands.parseGameState(byteArrayOf(0x00)) is LolliResult.Err)
+        assertTrue(LolliCommands.parseGameState(FrameCodec.hexToBytes("03 06")) is LolliResult.Err)
+        assertEquals(LolliResult.Ok(SceneMode.GAME), LolliCommands.parseSceneRr(byteArrayOf(0x01)))
+        assertTrue(LolliCommands.parseSceneRr(byteArrayOf()) is LolliResult.Err)
+        assertTrue(LolliCommands.parseSceneRr(byteArrayOf(0x07)) is LolliResult.Err)
+    }
+
+    @Test
     fun deviceExceptionMessages() {
         assertEquals("请将耳机的左右耳放入您的双耳", LolliCommands.deviceExceptionMessage(byteArrayOf(0x06)))
+        assertEquals(
+            "当前场景模式已是最佳EQ设置，不建议再自行调整。",
+            LolliCommands.deviceExceptionMessage(byteArrayOf(0x07)),
+        )
         val unknown = LolliCommands.deviceExceptionMessage(byteArrayOf(0x09))
         assertTrue(unknown.contains("09"))
         assertTrue(LolliCommands.deviceExceptionMessage(byteArrayOf()).contains("未知"))

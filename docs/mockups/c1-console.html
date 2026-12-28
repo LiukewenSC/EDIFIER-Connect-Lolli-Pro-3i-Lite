@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:412px;height:915px;overflow:hidden}
+body{font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;background:#F2F2EE;color:#17191C;-webkit-font-smoothing:antialiased}
+.screen{width:412px;height:915px;padding:0 20px 14px;display:flex;flex-direction:column}
+.status{height:40px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;padding:0 4px}
+.status .sicons{display:flex;gap:6px;align-items:center;color:#17191C}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 0 16px}
+.kicker{font-size:10px;letter-spacing:.16em;color:#8B8F96;font-weight:700}
+h1{font-size:24px;font-weight:700;letter-spacing:-.01em;margin-top:3px}
+.hright{display:flex;align-items:center;gap:8px}
+.pill{display:flex;align-items:center;gap:6px;border:1px solid #D9DAD4;background:#fff;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:600;color:#22643A}
+.dot{width:7px;height:7px;border-radius:50%;background:#2FAE5B;box-shadow:0 0 0 3px rgba(47,174,91,.15)}
+.iconbtn{width:36px;height:36px;border-radius:50%;border:1px solid #D9DAD4;background:#fff;display:grid;place-items:center;color:#3A3D42}
+.card{background:#fff;border:1px solid #E3E4DE;border-radius:18px}
+section{margin-top:21px}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+h2{font-size:14px;font-weight:700;letter-spacing:.01em}
+.hint{font-size:11.5px;color:#8B8F96}
+.hint b{color:#17191C;font-weight:600}
+.link{font-size:12px;color:#D9481F;font-weight:700;text-decoration:none}
+/* battery */
+.batt{display:grid;grid-template-columns:1fr 1fr 1fr;padding:17px 2px 15px}
+.bcol{padding:0 15px;border-left:1px solid #ECEDE7}
+.bcol:first-child{border-left:none}
+.blab{font-size:11.5px;color:#8B8F96;display:flex;align-items:center;gap:5px}
+.bval{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:5px;font-variant-numeric:tabular-nums;line-height:1.1}
+.bval.off{color:#A7AAB0;font-size:20px;line-height:31px}
+.track{height:3px;border-radius:2px;background:#ECEDE7;margin-top:8px;overflow:hidden}
+.track i{display:block;height:100%;width:100%;background:#17191C;border-radius:2px}
+.track.off i{background:repeating-linear-gradient(90deg,#C9CBCF 0 4px,transparent 4px 8px)}
+/* anc */
+.anc{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.anc .tile{height:86px;border-radius:15px;background:#fff;border:1px solid #E3E4DE;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#4B4F56;font-size:11.5px;font-weight:600;position:relative}
+.anc .tile svg{width:23px;height:23px}
+.anc .tile.on{background:#17191C;border-color:#17191C;color:#fff;box-shadow:0 8px 18px rgba(23,25,28,.20)}
+.anc .tile.on::after{content:"";position:absolute;bottom:8px;width:14px;height:2px;border-radius:1px;background:#FF6B3D}
+.anc .tile.on svg{color:#FF8A61}
+/* eq */
+.eq{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.eq .p{height:44px;border-radius:999px;border:1px solid #E3E4DE;background:#fff;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:#555960}
+.eq .p.on{border:1.5px solid #E8552B;background:#FFF1EA;color:#C33E17}
+/* ldac */
+.seg{display:grid;grid-template-columns:1fr 1fr 1.25fr;background:#E7E8E2;border-radius:14px;padding:3px;gap:2px}
+.seg div{height:42px;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:#6C7078;border-radius:11px}
+.seg div.on{background:#fff;color:#17191C;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+/* touch */
+.touch{padding:2px 16px 10px}
+.touch .cols{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+.tcol+.tcol{border-left:1px solid #ECEDE7;padding-left:16px}
+.tcol .th{font-size:11px;font-weight:700;color:#8B8F96;letter-spacing:.06em;padding:11px 0 5px}
+.trow{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-top:1px dashed #EAEBE5;font-size:12.5px}
+.trow span:first-child{color:#8B8F96;font-size:11px}
+.trow span:last-child{font-weight:600;color:#23262B}
+.foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#989CA3;padding-top:8px}
+.foot .draft{letter-spacing:.06em}
+</style></head>
+<body><div class="screen">
+  <div class="status"><span>12:30</span><span class="sicons">
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.6" height="4" rx=".6"/><rect x="4.2" y="6" width="2.6" height="6" rx=".6"/><rect x="8.4" y="3.5" width="2.6" height="8.5" rx=".6"/><rect x="12.6" y="0.5" width="2.6" height="11.5" rx=".6"/></svg>
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 4.2a10 10 0 0 1 13.6 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+    <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".7" y=".7" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>
+  </span></div>
+
+  <header>
+    <div><div class="kicker">PURE HEADPHONE</div><h1>Lolli Pro 3i</h1></div>
+    <div class="hright">
+      <div class="pill"><span class="dot"></span>已连接</div>
+      <div class="iconbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 0 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg></div>
+    </div>
+  </header>
+
+  <div class="card batt">
+    <div class="bcol"><div class="blab">左耳</div><div class="bval">100%</div><div class="track"><i></i></div></div>
+    <div class="bcol"><div class="blab">右耳</div><div class="bval">100%</div><div class="track"><i></i></div></div>
+    <div class="bcol"><div class="blab">充电盒</div><div class="bval off">离线</div><div class="track off"><i></i></div></div>
+  </div>
+
+  <section>
+    <div class="sec-head"><h2>降噪</h2><span class="hint">当前 <b>深度降噪</b></span></div>
+    <div class="anc">
+      <div class="tile on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg><span>深度降噪</span></div>
+      <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4.5 10.5v3M8.2 7.5v9M12 5v14M15.8 8.2v7.6M19.5 10.5v3"/></svg><span>舒适降噪</span></div>
+      <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8.5h10.2a2.6 2.6 0 1 0-2.6-2.6"/><path d="M3 12.5h15a2.6 2.6 0 1 1-2.6 2.6"/><path d="M3 16.5h7.2a2.2 2.2 0 1 1-2.2 2.2"/></svg><span>防风噪</span></div>
+      <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l4 3.5v-11L7 10H4z"/><path d="M14.3 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M17.1 6.6a8 8 0 0 1 0 10.8"/></svg><span>环境声</span></div>
+      <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.3"/><path d="M6.4 6.4l11.2 11.2"/></svg><span>降噪关</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>音效</h2><span class="hint">预设均衡器</span></div>
+    <div class="eq">
+      <div class="p on">经典</div><div class="p">低音增强</div><div class="p">清晰人声</div><div class="p">高音增强</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>LDAC 高清解码</h2><span class="hint">当前 <b>关闭</b></span></div>
+    <div class="seg"><div class="on">关闭</div><div>44.1/48kHz</div><div>96kHz</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>触控</h2><a class="link">编辑 ›</a></div>
+    <div class="card touch"><div class="cols">
+      <div class="tcol"><div class="th">左耳</div>
+        <div class="trow"><span>轻触 2 下</span><span>播放/暂停</span></div>
+        <div class="trow"><span>轻触 3 下</span><span>下一曲</span></div>
+        <div class="trow"><span>长按</span><span>降噪模式</span></div>
+      </div>
+      <div class="tcol"><div class="th">右耳</div>
+        <div class="trow"><span>轻触 2 下</span><span>播放/暂停</span></div>
+        <div class="trow"><span>轻触 3 下</span><span>下一曲</span></div>
+        <div class="trow"><span>长按</span><span>语音助手</span></div>
+      </div>
+    </div></div>
+  </section>
+
+  <div class="foot"><span>已同步 12:30 · 刷新 · 断开</span><span class="draft">示意稿 C1 · 一屏控制台</span></div>
+</div></body></html>

@@ -1,0 +1,40 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>C 方案概念稿对比 · PureHeadphone</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;background:#16181D;color:#E8EAEE;padding:22px 18px 36px}
+h1{font-size:19px;font-weight:700;margin-bottom:6px}
+p.lead{font-size:12.5px;color:#9AA1AD;margin-bottom:18px;line-height:1.6}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.card{background:#1E2128;border:1px solid #2B2F38;border-radius:16px;padding:14px;min-width:0}
+.card h2{font-size:15px;margin-bottom:2px}
+.card .tag{font-size:11px;color:#8B93A1;margin-bottom:10px}
+.card img{width:100%;height:auto;border-radius:10px;display:block;border:1px solid #2B2F38}
+.notes{margin-top:12px;font-size:12px;line-height:1.65;color:#B8BFCA}
+.notes b{color:#E8EAEE}
+.ok{color:#5FE0AE}.bad{color:#F0A080}
+</style></head>
+<body>
+<h1>C 方案 · 三个原创界面方向</h1>
+<p class="lead">412 x 915 逻辑像素的真机比例示意稿（渲染为 1236 x 2745 PNG），数据为真实字段：Lolli Pro 3i / 左耳 100% / 右耳 100% / 充电盒离线 / 深度降噪 / 经典 / LDAC 关闭。三张都<b>不需要官方 APK 的图片资源</b>，全部可由 Compose Canvas + 矢量图标实现。</p>
+<div class="row">
+  <div class="card">
+    <h2>C1 · 一屏控制台</h2>
+    <div class="tag">浅色 · 瑞士工业风 · 全部功能首屏可见</div>
+    <img src="c1-console.png" alt="C1 一屏控制台">
+    <div class="notes"><span class="ok">优点</span>：信息最全、一眼看到所有状态与入口；纯卡片/描边/文字，Compose 实现最直接；和官方白底气质最接近。<br><span class="bad">注意</span>：没有产品图，视觉记忆点靠排版；竖屏要保证小屏 (360dp) 不换行</div>
+  </div>
+  <div class="card">
+    <h2>C2 · 深色仪表盘</h2>
+    <div class="tag">石墨黑 + 荧光青绿 · 音频器材感</div>
+    <img src="c2-dark-deck.png" alt="C2 深色仪表盘">
+    <div class="notes"><span class="ok">优点</span>：和官方白底风格差异最大、最“酷”；电量弧环 + 降噪旋钮盘很有记忆点；Canvas 画弧段完全可行。<br><span class="bad">注意</span>：深色方案对 OLED 友好但和官方/系统浅色不一致；弧段旋转动画、对比度、无障碍需要额外打磨；小屏文字更密。</div>
+  </div>
+  <div class="card">
+    <h2>C3 · 卡片面板</h2>
+    <div class="tag">浅灰 + Bento 大圆角 + 靛蓝/薄荷/蜜桃</div>
+    <img src="c3-bento.png" alt="C3 卡片面板">
+    <div class="notes"><span class="ok">优点</span>：分区清楚、色彩友好、最像成熟消费级 App；每块功能独立卡片，后续加/减能力（双设备开关、连接状态）最好扩展。<br><span class="bad">注意</span>：彩色块多，调色不谨慎容易“花”；降噪 5 个 chip 在 360dp 宽度下会折成 2 行（示意稿已折行）。</div>
+  </div>
+</div>
+</body></html>

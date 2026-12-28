@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 单色主题图标层（Android 13+ 主题图标）：外环 + 耳豆轮廓，中心点以 evenOdd 挖空。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <path
+        android:pathData="M110,250 a146,146 0 1,0 292,0 a146,146 0 1,0 -292,0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="24" />
+
+    <path
+        android:pathData="M154,250 a102,102 0 1,0 204,0 a102,102 0 1,0 -204,0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="12"
+        android:strokeAlpha="0.45" />
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M211,226 a45,42 0 1,0 90,0 a45,42 0 1,0 -90,0 M241.5,226 a14.5,14.5 0 1,0 29,0 a14.5,14.5 0 1,0 -29,0" />
+    <path
+        android:pathData="M240,264 a16,16 0 0,1 32,0 v52 a16,16 0 0,1 -32,0 z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

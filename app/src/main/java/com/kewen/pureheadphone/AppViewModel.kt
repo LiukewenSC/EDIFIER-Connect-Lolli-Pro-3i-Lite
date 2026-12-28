@@ -24,6 +24,7 @@ import com.kewen.pureheadphone.protocol.LdacOption
 import com.kewen.pureheadphone.protocol.LolliCommands
 import com.kewen.pureheadphone.protocol.LolliResult
 import com.kewen.pureheadphone.protocol.ProtocolConstants
+import com.kewen.pureheadphone.protocol.SceneMode
 import com.kewen.pureheadphone.session.CommandResult
 import com.kewen.pureheadphone.session.ConnectionState
 import com.kewen.pureheadphone.session.HeadphoneSession
@@ -39,6 +40,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** 界面 Snackbar 事件：seq 递增确保连续两次相同文案也能再次触发提示。 */
+data class StatusEvent(val seq: Long, val text: String)
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
     private var session: HeadphoneSession? = null
@@ -46,6 +50,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var eventJob: Job? = null
     private var autoReconnectJob: Job? = null
     private var userDisconnected = false
+    private var statusSeq = 0L
 
     private val _connection = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val connection: StateFlow<ConnectionState> = _connection.asStateFlow()
@@ -56,12 +61,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val battery: StateFlow<DeviceState?> = _battery.asStateFlow()
     private val _status = MutableStateFlow<String?>(null)
     val status: StateFlow<String?> = _status.asStateFlow()
+    private val _statusEvent = MutableStateFlow<StatusEvent?>(null)
+    val statusEvent: StateFlow<StatusEvent?> = _statusEvent.asStateFlow()
+    private val _syncedAt = MutableStateFlow<Long?>(null)
+    val syncedAt: StateFlow<Long?> = _syncedAt.asStateFlow()
+    private val _reconnecting = MutableStateFlow(false)
+    val reconnecting: StateFlow<Boolean> = _reconnecting.asStateFlow()
     private val _anc = MutableStateFlow<AncMode?>(null)
     val anc: StateFlow<AncMode?> = _anc.asStateFlow()
     private val _eq = MutableStateFlow<EqPreset?>(null)
     val eq: StateFlow<EqPreset?> = _eq.asStateFlow()
     private val _ldac = MutableStateFlow<LdacOption?>(null)
     val ldac: StateFlow<LdacOption?> = _ldac.asStateFlow()
+    private val _scene = MutableStateFlow<SceneMode?>(null)
+    val scene: StateFlow<SceneMode?> = _scene.asStateFlow()
     private val _multipointSupported = MutableStateFlow<Boolean?>(null)
     val multipointSupported: StateFlow<Boolean?> = _multipointSupported.asStateFlow()
     private val _multipointOn = MutableStateFlow(false)
@@ -73,9 +86,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _permissionDenied = MutableStateFlow(false)
     val permissionDenied: StateFlow<Boolean> = _permissionDenied.asStateFlow()
 
+    private fun setStatus(text: String) {
+        _status.value = text
+        statusSeq += 1
+        _statusEvent.value = StatusEvent(statusSeq, text)
+    }
+
     private fun snapshot() = DeviceSnapshot(
         battery = _battery.value, anc = _anc.value, eq = _eq.value,
         ldac = _ldac.value, multipointSupported = _multipointSupported.value,
+        scene = _scene.value,
     )
 
     private fun applySnapshot(s: DeviceSnapshot) {
@@ -84,6 +104,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _eq.value = s.eq
         _ldac.value = s.ldac
         _multipointSupported.value = s.multipointSupported
+        _scene.value = s.scene
     }
 
     fun hasBluetoothPermission(): Boolean =
@@ -92,7 +113,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onPermissionResult(granted: Boolean) {
         _permissionDenied.value = !granted
-        if (granted) connect() else _status.value = "需要「附近设备」权限才能连接耳机，请点击按钮重试授权"
+        if (granted) connect() else setStatus("需要「附近设备」权限才能连接耳机，请点击按钮重试授权")
     }
 
     private suspend fun newSession(device: BluetoothDevice): HeadphoneSession {
@@ -118,30 +139,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun connect() {
         if (!hasBluetoothPermission()) {
             _permissionDenied.value = true
-            _status.value = "需要「附近设备」权限才能连接 Lolli Pro 3i"
+            setStatus("需要「附近设备」权限才能连接 Lolli Pro 3i")
             return
         }
         _permissionDenied.value = false
         if (_busy.value) return
         val device = TargetDeviceFinder.findPairedTarget(adapter)
         if (device == null) {
-            _status.value = "请先在系统蓝牙中配对并连接 Lolli Pro 3i"
+            setStatus("请先在系统蓝牙中配对并连接 Lolli Pro 3i")
             return
         }
         _busy.value = true
         userDisconnected = false
+        _syncedAt.value = null
         viewModelScope.launch {
             autoReconnectJob?.cancel()
+            _reconnecting.value = false
             session?.disconnect()
             applySnapshot(DeviceSnapshot())
             val s = newSession(device)
-            _status.value = "正在连接 ${device.name}…"
+            setStatus("正在连接 ${device.name}…")
             val ok = s.connect()
             if (ok) {
-                _status.value = "已连接并就绪"
+                setStatus("已连接并就绪")
                 refreshAll(s)
             } else {
-                _status.value = (s.state.value as? ConnectionState.Failed)?.reason ?: "连接失败"
+                setStatus((s.state.value as? ConnectionState.Failed)?.reason ?: "连接失败")
             }
             _busy.value = false
         }
@@ -150,10 +173,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun disconnect() {
         userDisconnected = true
         autoReconnectJob?.cancel()
+        _reconnecting.value = false
         viewModelScope.launch {
             session?.disconnect()
             _battery.value = null
-            _status.value = "已断开"
+            _syncedAt.value = null
+            setStatus("已断开")
         }
     }
 
@@ -161,18 +186,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun scheduleAutoReconnect() {
         if (autoReconnectJob?.isActive == true) return
         autoReconnectJob = viewModelScope.launch {
-            repeat(8) {
-                delay(1800)
-                if (userDisconnected) return@launch
-                val device = TargetDeviceFinder.findPairedTarget(adapter) ?: return@repeat
-                val ns = newSession(device)
-                if (ns.connect()) {
-                    _status.value = "已自动重连并就绪"
-                    refreshAll(ns)
-                    return@launch
+            _reconnecting.value = true
+            try {
+                repeat(8) {
+                    delay(1800)
+                    if (userDisconnected) return@launch
+                    val device = TargetDeviceFinder.findPairedTarget(adapter) ?: return@repeat
+                    val ns = newSession(device)
+                    if (ns.connect()) {
+                        setStatus("已自动重连并就绪")
+                        refreshAll(ns)
+                        return@launch
+                    }
                 }
+                setStatus("连接已断开，可点击「连接耳机」重试")
+            } finally {
+                _reconnecting.value = false
             }
-            _status.value = "连接已断开，可点击「连接耳机」重试"
         }
     }
 
@@ -182,7 +212,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _busy.value = true
         viewModelScope.launch {
             refreshAll(s)
-            _status.value = "已刷新状态"
+            setStatus("已刷新状态")
             _busy.value = false
         }
     }
@@ -192,15 +222,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         queryAnc(s)
         queryEq(s)
         queryCodec(s)
+        queryScene(s)
         probeMultipoint(s)
+        _syncedAt.value = System.currentTimeMillis()
     }
 
     private suspend fun queryBattery(s: HeadphoneSession) {
         when (val r = s.request(ProtocolConstants.CMD_DEVICE_STATE_QUERY, LolliCommands.stateQuery())) {
             is CommandResult.Success -> applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), r.frame))
-            is CommandResult.DeviceError -> _status.value = r.message
-            is CommandResult.Timeout -> _status.value = "电量查询超时"
-            is CommandResult.Error -> _status.value = r.reason
+            is CommandResult.DeviceError -> setStatus(r.message)
+            is CommandResult.Timeout -> setStatus("电量查询超时")
+            is CommandResult.Error -> setStatus(r.reason)
         }
     }
 
@@ -219,6 +251,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (r is CommandResult.Success) applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), r.frame))
     }
 
+    private suspend fun queryScene(s: HeadphoneSession) {
+        val r = s.request(ProtocolConstants.CMD_GAME_STATE_QUERY, LolliCommands.gameStateQuery())
+        if (r is CommandResult.Success) applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), r.frame))
+    }
+
     private suspend fun probeMultipoint(s: HeadphoneSession) {
         val r = s.request(ProtocolConstants.CMD_ONE_TO_TWO_QUERY, LolliCommands.oneToTwoQuery(), timeoutMs = 1000)
         _multipointSupported.value = when (r) {
@@ -232,8 +269,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ProtocolConstants.CMD_ANC_QUERY, ProtocolConstants.CMD_EQ_QUERY,
             ProtocolConstants.CMD_DEVICE_STATE_QUERY, ProtocolConstants.CMD_HD_CODEC_QUERY ->
                 applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), frame))
+            ProtocolConstants.CMD_GAME_STATE_QUERY, ProtocolConstants.CMD_GAME_STATE_SET -> {
+                applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), frame))
+                val s = session
+                if (s != null && !_busy.value) {
+                    viewModelScope.launch { queryEq(s) }
+                }
+            }
             ProtocolConstants.CMD_DEVICE_EXCEPTION ->
-                _status.value = LolliCommands.deviceExceptionMessage(frame.payload)
+                setStatus(LolliCommands.deviceExceptionMessage(frame.payload))
         }
     }
 
@@ -248,16 +292,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val q = s.request(ProtocolConstants.CMD_ANC_QUERY, LolliCommands.ancQuery())
                     if (q is CommandResult.Success) {
                         applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), q.frame))
-                        _status.value = "降噪模式：${_anc.value?.label ?: "未知"}"
+                        setStatus("降噪模式：${_anc.value?.label ?: "未知"}")
                     } else {
-                        _status.value = "设置成功但回读降噪状态失败"
+                        setStatus("设置成功但回读降噪状态失败")
                     }
                 }
-                is CommandResult.DeviceError -> _status.value = r.message
-                is CommandResult.Timeout -> _status.value = "设置降噪超时，已保持原档位"
-                is CommandResult.Error -> _status.value = r.reason
+                is CommandResult.DeviceError -> setStatus(r.message)
+                is CommandResult.Timeout -> setStatus("设置降噪超时，已保持原档位")
+                is CommandResult.Error -> setStatus(r.reason)
             }
             _busy.value = false
+        }
+    }
+
+    /**
+     * 切换场景模式：命令 9 payload [目标rr]；成功后回读命令 8 确认，并回查音效 213 刷新显示。
+     * 重复点选当前已选场景不重复下发命令 9。
+     */
+    fun selectScene(target: SceneMode) {
+        val s = session ?: return
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            try {
+                if (_scene.value == target) {
+                    setStatus("场景模式：${target.label}")
+                    return@launch
+                }
+                when (val r = s.request(ProtocolConstants.CMD_GAME_STATE_SET, LolliCommands.setScene(target))) {
+                    is CommandResult.Success -> {
+                        val q = s.request(ProtocolConstants.CMD_GAME_STATE_QUERY, LolliCommands.gameStateQuery())
+                        if (q is CommandResult.Success) {
+                            applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), q.frame))
+                            if (_scene.value == target) {
+                                val eqQ = s.request(ProtocolConstants.CMD_EQ_QUERY, LolliCommands.eqQuery())
+                                if (eqQ is CommandResult.Success) {
+                                    applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), eqQ.frame))
+                                }
+                                setStatus("场景模式：${target.label}")
+                            } else {
+                                setStatus("场景切换未生效，当前为 ${_scene.value?.label ?: "未知"}")
+                            }
+                        } else {
+                            setStatus("场景设置成功但回读状态失败")
+                        }
+                    }
+                    is CommandResult.DeviceError -> setStatus(r.message)
+                    is CommandResult.Timeout -> setStatus("设置场景模式超时，已保持原模式")
+                    is CommandResult.Error -> setStatus(r.reason)
+                }
+            } finally {
+                _busy.value = false
+            }
         }
     }
 
@@ -272,14 +358,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val q = s.request(ProtocolConstants.CMD_EQ_QUERY, LolliCommands.eqQuery())
                     if (q is CommandResult.Success) {
                         applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), q.frame))
-                        _status.value = "音效：${_eq.value?.label ?: "未知"}"
+                        setStatus("音效：${_eq.value?.label ?: "未知"}")
                     } else {
-                        _status.value = "音效设置后回读失败"
+                        setStatus("音效设置后回读失败")
                     }
                 }
-                is CommandResult.DeviceError -> _status.value = r.message
-                is CommandResult.Timeout -> _status.value = "设置音效超时，已保持原预设"
-                is CommandResult.Error -> _status.value = r.reason
+                is CommandResult.DeviceError -> setStatus(r.message)
+                is CommandResult.Timeout -> setStatus("设置音效超时，已保持原预设")
+                is CommandResult.Error -> setStatus(r.reason)
             }
             _busy.value = false
         }
@@ -306,7 +392,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             when (val r = s.request(ProtocolConstants.CMD_HD_CODEC_SET, LolliCommands.setLdac(option))) {
                 is CommandResult.Success -> {
-                    _status.value = "已提交 ${option.label}，等待重连…"
+                    setStatus("已提交 ${option.label}，等待重连…")
                     var actual: LdacOption? = null
                     for (attempt in 0 until 16) {
                         delay(700)
@@ -336,15 +422,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     if (actual != null) {
                         applySnapshot(snapshot().copy(ldac = actual))
-                        _status.value = if (actual == option) "LDAC 已生效：${actual.label}" else "切换未生效，当前为 ${actual.label}"
+                        setStatus(if (actual == option) "LDAC 已生效：${actual.label}" else "切换未生效，当前为 ${actual.label}")
                     } else {
-                        _status.value = "切换后未能读取解码状态"
+                        setStatus("切换后未能读取解码状态")
                     }
                 }
-                is CommandResult.DeviceError -> _status.value = r.message
+                is CommandResult.DeviceError -> setStatus(r.message)
                 is CommandResult.Timeout -> {
                     // 设备可能已应用设置但回包丢失/随后断链：等待重连并回读 145 确认实际状态
-                    _status.value = "设置回包超时，正在确认设备实际状态…"
+                    setStatus("设置回包超时，正在确认设备实际状态…")
                     delay(1500)
                     val fin = ensureReadySession(maxAttempts = 8)
                     var actual: LdacOption? = null
@@ -355,12 +441,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     if (actual != null) {
                         applySnapshot(snapshot().copy(ldac = actual))
-                        _status.value = if (actual == option) "LDAC 已生效：${actual.label}" else "设置超时，当前为 ${actual.label}"
+                        setStatus(if (actual == option) "LDAC 已生效：${actual.label}" else "设置超时，当前为 ${actual.label}")
                     } else {
-                        _status.value = "LDAC 设置超时，且未能读取当前解码状态"
+                        setStatus("LDAC 设置超时，且未能读取当前解码状态")
                     }
                 }
-                is CommandResult.Error -> _status.value = r.reason
+                is CommandResult.Error -> setStatus(r.reason)
             }
             _busy.value = false
         }
@@ -376,11 +462,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             when (val r = s.request(ProtocolConstants.CMD_TAP_SET, TouchMap.setFrame(side, gesture, action))) {
                 is CommandResult.Success -> {
                     _touchValues.value = _touchValues.value + (key to action)
-                    _status.value = "触控：${side.label}·${gesture.label} → ${action.label}"
+                    setStatus("触控：${side.label}·${gesture.label} → ${action.label}")
                 }
-                is CommandResult.DeviceError -> _status.value = r.message
-                is CommandResult.Timeout -> _status.value = "触控设置超时，已保持原值"
-                is CommandResult.Error -> _status.value = r.reason
+                is CommandResult.DeviceError -> setStatus(r.message)
+                is CommandResult.Timeout -> setStatus("触控设置超时，已保持原值")
+                is CommandResult.Error -> setStatus(r.reason)
             }
             _busy.value = false
         }
@@ -395,11 +481,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             when (val r = s.request(ProtocolConstants.CMD_ONE_TO_TWO_SET, LolliCommands.setOneToTwo(if (on) 1 else 0))) {
                 is CommandResult.Success -> {
                     _multipointOn.value = on
-                    _status.value = "双设备连接已${if (on) "开启" else "关闭"}"
+                    setStatus("双设备连接已${if (on) "开启" else "关闭"}")
                 }
-                is CommandResult.DeviceError -> _status.value = r.message
-                is CommandResult.Timeout -> _status.value = "设置超时，已回滚"
-                is CommandResult.Error -> _status.value = r.reason
+                is CommandResult.DeviceError -> setStatus(r.message)
+                is CommandResult.Timeout -> setStatus("设置超时，已回滚")
+                is CommandResult.Error -> setStatus(r.reason)
             }
             _busy.value = false
         }

@@ -60,7 +60,7 @@
 | 设置音效 | `sound_setting_set` | 188 | `[index, config]`（`setSoundSetting(index, config, desc)`） | — | 请求格式已验证 |
 | 低音等级查询/设置 | `bass_sound_level_query`(190) / `bass_sound_level_set`(191) | 190/191 | `queryBassSoundLevel`/`setBassSoundLevel` | **待展开** | 待展开 |
 | 自适应音效查询/设置 | `sound_adaptive_query`(183) / `sound_adaptive_set`(184) | 183/184 | `querySoundAdaptive`/`setSoundAdaptive` | **待展开** | 待展开 |
-| 空间音效/游戏状态 | `game_state_query`(8) / `game_state_set`(9) | 8/9 | 查询空；设置参数见 `setSceneModeState...` | 响应：`payload[0]=gameStateRr`、`payload[1]=gameStateSupportIndex`（`AudioQualityViewModel.commandBean`，`ev_3de7165d…1809`） | 响应已验证 |
+| 场景模式 | `game_state_query`(8) / `game_state_set`(9) | 8/9 | 查询空 `AA EC 08 00 00 9E`；设置 `[目标场景 rr]`（1 字节，0=音乐/1=游戏/2=空间音效） | 查询响应 `[rr, supportIndex]`（Lolli Pro 3i `supportIndex=06`，0/1/2=音乐/游戏/空间音效，见 §12）；设置响应 `[新 rr]`；非音乐场景下音效查询 213 回 `FF`（无可用预设）；非音乐场景写 EQ 回异常 `16 00 01 07` | 已验证（2026-12-28 真机抓帧 + REA） |
 
 ## 5. 解码（LDAC / LHDC）
 
@@ -182,3 +182,13 @@
 - 实测帧示例：左耳双击无功能 AA EC F1 00 02 01 01 8B；左耳双击场景模式 AA EC F1 00 02 01 08 92；左耳长按无功能 AA EC F1 00 02 08 01 92；右耳长按无功能 AA EC F1 00 02 09 01 93。
 - 带子项的选项（07 降噪模式 / 08 场景模式）会在写入后展开子菜单，子项写入的 parentValues 布局首版未实现（App 仅写顶层选项）。
 - 本 App 实现：TouchMap（EarSide/TouchGesture/TouchAction，TouchModelsTest 3 项单测）+ AppViewModel.selectTouch（241 下发，成功记录当前值，失败/超时保持原值）+ TouchPanel（左/右耳切换 × 3 手势 × 9 选项，横向滚动 Chips）。真机验证：触控：左耳·轻触2下 → 播放/暂停 → 恢复 场景模式 均成功。
+
+## 12. 场景模式与音效联动实测（2026-12-28，官方 App 8.5.7 抓帧 + 真机）
+
+- 静态依据（REA/JADX）：`SceneViewModel.commandBean` 处理命令 8 回包 `[rr, supportIndex]`，调用 `CommandParserHelper.getSceneModeBean(supportIndex, rr)`；`case 6` 返回 3 个场景：`rr=0` 音乐（`setting_cs_music`，`SceneType.MUSIC`）、`rr=1` 游戏（`setting_cs_game`，`SceneType.GAME`）、`rr=2` 空间音效（`setting_cs_spatial_audio_2`，`SceneType.SPACE`）。`device_exception_7` 文案为「当前场景模式已是最佳EQ设置，不建议再自行调整。」。
+- 查询：`AA EC 08 00 00 9E` → `BB EC 08 00 02 00 06 B7`（payload `[rr=00, supportIndex=06]` → 音乐）。
+- 切到「游戏」：`AA EC 09 00 01 01 A1` → `BB EC 09 00 01 01 B2`；随后官方回查 `AA EC 08 00 00 9E`；音效查询 `AA EC D5 00 00 6B` → `BB EC D5 00 01 FF 7C`（`payload[0]=FF` 表示当前场景无可用预设）。
+- 切到「空间音效」：`AA EC 09 00 01 02 A2` → `BB EC 09 00 01 02 B3`；音效查询同样回 `FF`。
+- 切回「音乐」：`AA EC 09 00 01 00 A0` → `BB EC 09 00 01 00 B1`；音效查询 `AA EC D5 00 00 6B` → `BB EC D5 00 01 00 7D`（经典，索引 0 恢复）。
+- 非音乐场景点音效（游戏场景点低音增强）：`AA EC C4 00 01 01 5C` → `BB EC 16 00 01 07 C5`（异常 07）；官方 App 弹窗显示「提示 / 当前场景模式已是最佳EQ设置，不建议再自行调整。/ 确定」。
+- 结论：命令 9 请求 payload 为 **1 字节目标场景 rr**（不是 `[当前rr, 目标rr]`）；回包 payload 为 1 字节新 rr；查询以命令 8 为准。本 App 实现：`LolliCommands.setScene(target)`、`gameStateQuery()`、`parseGameState`（0..2 → `SceneMode`）、`parseSceneRr`、`isEqUnavailable`（单字节 `FF` → 快照 `eq=null`）、`deviceExceptionMessage(0x07)` 返回官方文案；`AppViewModel.selectScene` 发送命令 9 → 回读命令 8 → 成功后再查 213 刷新音效；界面仅「音乐」场景允许点音效，其余已知场景置灰、不显示选中项、提示「当前 不可用」并展示同一官方文案（详见 `docs/verification-c1-console-ui.md` §7）。

@@ -24,6 +24,11 @@ class DeviceSnapshotReducerTest {
         assertEquals(EqPreset.BASS, s1.eq)
         val bad = DeviceSnapshotReducer.onFrame(s1, frame(0xD5))
         assertEquals(EqPreset.BASS, bad.eq)
+        // 非音乐场景设备回报 0xFF，表示无可用音效预设
+        val none = DeviceSnapshotReducer.onFrame(s1, frame(0xD5, 0xFF))
+        assertEquals(null, none.eq)
+        assertTrue(LolliCommands.isEqUnavailable(byteArrayOf(0xFF.toByte())))
+        assertFalse(LolliCommands.isEqUnavailable(byteArrayOf(0x00)))
     }
 
     @Test
@@ -41,6 +46,20 @@ class DeviceSnapshotReducerTest {
         assertEquals(LdacOption.KHZ_44_48, s1.ldac)
         val s2 = DeviceSnapshotReducer.onFrame(s1, frame(0x10, 0x11, 0x22))
         assertEquals(s1, s2)
+    }
+
+    @Test
+    fun sceneFramesUpdateSceneMode() {
+        val s1 = DeviceSnapshotReducer.onFrame(DeviceSnapshot(), frame(0x08, 0x00, 0x06))
+        assertEquals(SceneMode.MUSIC, s1.scene)
+        val s2 = DeviceSnapshotReducer.onFrame(s1, frame(0x09, 0x01, 0x00))
+        assertEquals(SceneMode.GAME, s2.scene)
+        val bad = DeviceSnapshotReducer.onFrame(s2, frame(0x08, 0x05, 0x06))
+        assertEquals(SceneMode.GAME, bad.scene)
+        val bad2 = DeviceSnapshotReducer.onFrame(s2, frame(0x09))
+        assertEquals(SceneMode.GAME, bad2.scene)
+        val disconnected = DeviceSnapshotReducer.onDisconnected(s2)
+        assertEquals(SceneMode.GAME, disconnected.scene)
     }
 
     @Test

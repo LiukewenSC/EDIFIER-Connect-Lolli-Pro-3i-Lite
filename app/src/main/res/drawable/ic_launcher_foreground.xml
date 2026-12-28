@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 方案 E「墨黑降噪靶心」：墨黑底 + 橙色同心环 + 居中耳豆。512 视口手绘路径（对应 docs/icon-candidates/icon-e.svg）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <!-- 外环：r=146，橙色描边 -->
+    <path
+        android:pathData="M110,250 a146,146 0 1,0 292,0 a146,146 0 1,0 -292,0"
+        android:strokeColor="#FF6B3D"
+        android:strokeWidth="24"
+        android:strokeAlpha="0.95" />
+
+    <!-- 内环：r=102，半透明橙色描边 -->
+    <path
+        android:pathData="M154,250 a102,102 0 1,0 204,0 a102,102 0 1,0 -204,0"
+        android:strokeColor="#FF6B3D"
+        android:strokeWidth="16"
+        android:strokeAlpha="0.45" />
+
+    <!-- 耳豆主体（暖白） -->
+    <path
+        android:pathData="M211,226 a45,42 0 1,0 90,0 a45,42 0 1,0 -90,0"
+        android:fillColor="#F4F4F0" />
+    <path
+        android:pathData="M240,264 a16,16 0 0,1 32,0 v52 a16,16 0 0,1 -32,0 z"
+        android:fillColor="#F4F4F0" />
+
+    <!-- 动圈中心点（信号橙） -->
+    <path
+        android:pathData="M241.5,226 a14.5,14.5 0 1,0 29,0 a14.5,14.5 0 1,0 -29,0"
+        android:fillColor="#FF6B3D" />
+</vector>

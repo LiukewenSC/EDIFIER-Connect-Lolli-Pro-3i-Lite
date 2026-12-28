@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:412px;height:915px;overflow:hidden}
+body{font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;background:#F0F2F6;color:#1B2140;-webkit-font-smoothing:antialiased}
+.screen{width:412px;height:915px;padding:0 18px 14px;display:flex;flex-direction:column}
+.status{height:40px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;padding:0 6px}
+.status .sicons{display:flex;gap:6px;align-items:center}
+header{display:flex;align-items:center;justify-content:space-between;padding:8px 4px 14px}
+h1{font-size:26px;font-weight:800;letter-spacing:-.01em}
+.sub{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#6C7491;margin-top:4px;font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 3px rgba(18,183,106,.15)}
+.iconbtn{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;color:#4A5270;box-shadow:0 4px 12px rgba(27,33,64,.06)}
+.tile{border-radius:28px;padding:18px 18px 16px}
+.mint{background:#D9F6E9;margin-bottom:12px}
+.thead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.tlab{font-size:13.5px;font-weight:800;color:#156B4E}
+.tside{font-size:10.5px;color:#4E8E77;font-weight:600}
+.batrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.b{display:flex;align-items:center;gap:9px}
+.b svg{flex:none}
+.blab{font-size:10.5px;color:#3F7E68;font-weight:600}
+.bval{font-size:19px;font-weight:800;color:#0E4634;letter-spacing:-.01em;line-height:1.25}
+.bval.off{font-size:15px;color:#6A9C8A}
+/* indigo anc */
+.indigo{background:linear-gradient(140deg,#5850EC 0%,#4338CA 62%,#3A31B8 100%);color:#fff;position:relative;overflow:hidden;margin-bottom:12px}
+.indigo .ring{position:absolute;border:1.5px solid rgba(255,255,255,.12);border-radius:50%}
+.indigo .r1{width:190px;height:190px;right:-64px;top:-78px}
+.indigo .r2{width:120px;height:120px;right:-28px;top:-42px}
+.indigo .r3{width:270px;height:270px;right:-104px;top:-118px}
+.ihead{display:flex;align-items:center;gap:8px;margin-bottom:12px;position:relative}
+.ititle{font-size:16px;font-weight:800}
+.ipill{font-size:9.5px;font-weight:800;letter-spacing:.12em;background:rgba(255,255,255,.18);border-radius:999px;padding:3px 8px}
+.icur{margin-left:auto;font-size:11px;color:rgba(255,255,255,.78);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;position:relative}
+.chip{height:38px;padding:0 15px;border-radius:999px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;font-size:13px;font-weight:700;color:rgba(255,255,255,.94)}
+.chip.on{background:#fff;color:#4036C6;border-color:#fff;box-shadow:0 6px 14px rgba(20,14,90,.25)}
+/* two tiles row */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.white{background:#fff;box-shadow:0 6px 18px rgba(27,33,64,.05)}
+.h3{font-size:13.5px;font-weight:800;color:#1B2140;display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
+.h3 small{font-size:10px;font-weight:700;color:#9AA1BA}
+.eqgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.eqp{height:38px;border-radius:13px;background:#F2F4F9;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:#4D5573}
+.eqp.on{background:#4F46E5;color:#fff;box-shadow:0 5px 12px rgba(79,70,229,.28)}
+.peach{background:#FFE5CF}
+.peach .h3{color:#6B2E0B}
+.peach .h3 small{color:#B26C41}
+.lrows{display:flex;flex-direction:column;gap:6px}
+.lrow{height:31px;border-radius:11px;display:flex;align-items:center;padding:0 11px;font-size:11.5px;font-weight:700;color:#9A5528}
+.lrow.on{background:#fff;color:#6B2E0B;box-shadow:0 3px 8px rgba(140,70,20,.14)}
+/* touch tile */
+.touch{margin-bottom:0}
+.touchhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.edit{border-radius:999px;background:#EEF0FF;color:#4F46E5;font-size:11.5px;font-weight:800;padding:6px 13px}
+.tcols{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+.tc+.tc{border-left:1px solid #EEF0F5;padding-left:18px}
+.tch{font-size:10.5px;font-weight:800;color:#9AA1BA;letter-spacing:.06em;padding:6px 0 4px}
+.tr{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-top:1px dashed #EBEEF5;font-size:12px}
+.tr span:first-child{color:#9AA1BA;font-size:10.5px}
+.tr span:last-child{font-weight:700;color:#262D4D}
+.foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#9AA1BA;padding-top:8px}
+.foot .draft{letter-spacing:.06em}
+</style></head>
+<body><div class="screen">
+  <div class="status"><span>12:30</span><span class="sicons">
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.6" height="4" rx=".6"/><rect x="4.2" y="6" width="2.6" height="6" rx=".6"/><rect x="8.4" y="3.5" width="2.6" height="8.5" rx=".6"/><rect x="12.6" y="0.5" width="2.6" height="11.5" rx=".6"/></svg>
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 4.2a10 10 0 0 1 13.6 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+    <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".7" y=".7" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>
+  </span></div>
+
+  <header>
+    <div><h1>我的耳机</h1><div class="sub"><span class="dot"></span>Lolli Pro 3i · 已连接</div></div>
+    <div class="iconbtn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 0 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg></div>
+  </header>
+
+  <div class="tile mint">
+    <div class="thead"><span class="tlab">电量</span><span class="tside">同步于 12:30</span></div>
+    <div class="batrow">
+      <div class="b">
+        <svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" fill="none" stroke="rgba(13,110,79,.16)" stroke-width="5"/><circle cx="23" cy="23" r="18" fill="none" stroke="#0E9F6E" stroke-width="5" stroke-linecap="round" stroke-dasharray="113.1 113.1" transform="rotate(-90 23 23)"/><text x="23" y="27.5" text-anchor="middle" font-size="11" font-weight="800" fill="#0E4634">100</text></svg>
+        <div><div class="blab">左耳</div><div class="bval">100%</div></div>
+      </div>
+      <div class="b">
+        <svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" fill="none" stroke="rgba(13,110,79,.16)" stroke-width="5"/><circle cx="23" cy="23" r="18" fill="none" stroke="#0E9F6E" stroke-width="5" stroke-linecap="round" stroke-dasharray="113.1 113.1" transform="rotate(-90 23 23)"/><text x="23" y="27.5" text-anchor="middle" font-size="11" font-weight="800" fill="#0E4634">100</text></svg>
+        <div><div class="blab">右耳</div><div class="bval">100%</div></div>
+      </div>
+      <div class="b">
+        <svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" fill="none" stroke="rgba(13,110,79,.22)" stroke-width="5" stroke-dasharray="3 7" stroke-linecap="round"/></svg>
+        <div><div class="blab">充电盒</div><div class="bval off">离线</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tile indigo">
+    <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+    <div class="ihead"><span class="ititle">降噪</span><span class="ipill">ANC</span><span class="icur">当前 · 深度降噪</span></div>
+    <div class="chips">
+      <div class="chip on">深度降噪</div><div class="chip">舒适降噪</div><div class="chip">防风噪</div><div class="chip">环境声</div><div class="chip">降噪关</div>
+    </div>
+  </div>
+
+  <div class="duo">
+    <div class="tile white">
+      <div class="h3">音效 <small>4 预设</small></div>
+      <div class="eqgrid">
+        <div class="eqp on">经典</div><div class="eqp">低音增强</div><div class="eqp">清晰人声</div><div class="eqp">高音增强</div>
+      </div>
+    </div>
+    <div class="tile peach">
+      <div class="h3">LDAC <small>高清解码</small></div>
+      <div class="lrows">
+        <div class="lrow">96kHz 采样率</div>
+        <div class="lrow on">44.1/48kHz 采样率</div>
+        <div class="lrow">关闭</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tile white touch">
+    <div class="touchhead"><div class="h3" style="margin-bottom:0">触控</div><span class="edit">编辑</span></div>
+    <div class="tcols">
+      <div class="tc"><div class="tch">左耳</div>
+        <div class="tr"><span>轻触 2 下</span><span>播放/暂停</span></div>
+        <div class="tr"><span>轻触 3 下</span><span>下一曲</span></div>
+        <div class="tr"><span>长按</span><span>降噪模式</span></div>
+      </div>
+      <div class="tc"><div class="tch">右耳</div>
+        <div class="tr"><span>轻触 2 下</span><span>播放/暂停</span></div>
+        <div class="tr"><span>轻触 3 下</span><span>下一曲</span></div>
+        <div class="tr"><span>长按</span><span>语音助手</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot"><span>已同步 12:30 · 刷新 · 断开</span><span class="draft">示意稿 C3 · 卡片面板</span></div>
+</div></body></html>

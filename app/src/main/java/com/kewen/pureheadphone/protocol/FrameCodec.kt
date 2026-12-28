@@ -7,6 +7,8 @@ object ProtocolConstants {
     const val HDR_RESPONSE = 0xBB
     const val HDR_EVENT = 0xCC
 
+    const val CMD_GAME_STATE_QUERY = 0x08          // 8   场景模式查询
+    const val CMD_GAME_STATE_SET = 0x09            // 9   场景模式设置
     const val CMD_DEVICE_EXCEPTION = 0x16          // 22  设备异常
     const val CMD_ONE_TO_TWO_QUERY = 0x7C          // 124 双设备查询
     const val CMD_ONE_TO_TWO_SET = 0x7D            // 125 双设备设置

@@ -33,6 +33,17 @@ enum class LdacOption(val value: Int, val label: String) {
     }
 }
 
+/** 场景模式：官方首页第 3 页（`CommandParserHelper.getSceneModeBean` 索引 6 的 3 个子项）。 */
+enum class SceneMode(val value: Int, val label: String) {
+    MUSIC(0, "音乐"),
+    GAME(1, "游戏"),
+    SPACE(2, "空间音效");
+
+    companion object {
+        fun fromValue(v: Int): SceneMode? = entries.firstOrNull { it.value == v }
+    }
+}
+
 /** 左/右耳百分比；充电盒 null 表示离线（payload[3] == 0）。 */
 data class DeviceState(val leftPercent: Int, val rightPercent: Int, val casePercent: Int?)
 
@@ -106,6 +117,35 @@ object LolliCommands {
 
     fun oneToTwoQuery(): ByteArray = FrameCodec.buildRequest(ProtocolConstants.CMD_ONE_TO_TWO_QUERY)
 
+    fun gameStateQuery(): ByteArray = FrameCodec.buildRequest(ProtocolConstants.CMD_GAME_STATE_QUERY)
+
+    /**
+     * 场景模式切换：命令 9 payload = [目标场景 rr]（官方实测：音乐→游戏 `AA EC 09 00 01 01 A1`，
+     * 游戏→空间音效 `AA EC 09 00 01 02 A2`，空间音效→音乐 `AA EC 09 00 01 00 A0`）。
+     */
+    fun setScene(target: SceneMode): ByteArray =
+        FrameCodec.buildRequest(ProtocolConstants.CMD_GAME_STATE_SET, byteArrayOf(target.value.toByte()))
+
+    /** 命令 8 回包 payload = [当前场景 rr, 能力索引 supportIndex]；rr 仅接受 0..2。 */
+    fun parseGameState(payload: ByteArray): LolliResult<SceneMode> {
+        if (payload.size < 2) return LolliResult.Err("场景模式回包长度不足: ${payload.size}")
+        val rr = payload[0].toInt() and 0xFF
+        val scene = SceneMode.fromValue(rr) ?: return LolliResult.Err("未知场景模式: $rr")
+        return LolliResult.Ok(scene)
+    }
+
+    /** 命令 9 回包/上报 payload[0] = 新场景 rr。 */
+    fun parseSceneRr(payload: ByteArray): LolliResult<SceneMode> {
+        if (payload.isEmpty()) return LolliResult.Err("场景设置回包为空")
+        val rr = payload[0].toInt() and 0xFF
+        val scene = SceneMode.fromValue(rr) ?: return LolliResult.Err("未知场景模式: $rr")
+        return LolliResult.Ok(scene)
+    }
+
+    /** 非音乐场景下设备对音效查询返回 0xFF，表示无可用预设（实测游戏/空间音效场景）。 */
+    fun isEqUnavailable(payload: ByteArray): Boolean =
+        payload.size == 1 && (payload[0].toInt() and 0xFF) == 0xFF
+
     fun setOneToTwo(value: Int): ByteArray =
         FrameCodec.buildRequest(ProtocolConstants.CMD_ONE_TO_TWO_SET, byteArrayOf((value and 0xFF).toByte()))
 
@@ -130,6 +170,7 @@ object LolliCommands {
         val code = payload.firstOrNull()?.toInt()?.and(0xFF)
         return when (code) {
             0x06 -> "请将耳机的左右耳放入您的双耳"
+            0x07 -> "当前场景模式已是最佳EQ设置，不建议再自行调整。"
             else -> "设备拒绝了该操作（异常码 ${code?.let { "%02X".format(it) } ?: "未知"}）"
         }
     }
