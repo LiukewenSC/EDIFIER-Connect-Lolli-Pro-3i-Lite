@@ -1,0 +1,6 @@
+﻿12-27 18:29:48.428 D/BTConnect ----(12690): CustomLogKt(109)$logBtD: spp 收到数据 rawData:BBECF20006035F5B00031170
+12-27 18:29:48.553 D/BTConnect ----(12690): CustomLogKt(109)$logBtD: spp 发送数据 rawData:AAECC600005C,thread=spp-write
+12-27 18:29:48.627 D/BTConnect ----(12690): CustomLogKt(109)$logBtD: spp 收到数据 rawData:BBECC6000301010173
+12-27 18:30:08.645 D/BTConnect ----(12690): CustomLogKt(109)$logBtD: spp 收到数据 rawData:BBECF20006035E5B0003116F
+12-27 18:30:08.791 D/BTConnect ----(12690): CustomLogKt(109)$logBtD: spp 发送数据 rawData:AAECC600005C,thread=spp-write
+12-27 18:30:08.832 D/BTConnect ----(12690): CustomLogKt(109)$logBtD: spp 收到数据 rawData:BBECC6000301010173

@@ -1,0 +1,3 @@
+﻿after refresh => 纯耳机 · EDIFIER Lolli Pro 3i | 连接/状态 | 已连接并就绪 | 左耳 76% · 右耳 73% · 充电盒 离线 | 连接耳机 | 刷新状态 | 断开
+after disconnect => 纯耳机 · EDIFIER Lolli Pro 3i | 连接/状态 | 未连接 | 已断开 | 连接耳机
+after reconnect => 纯耳机 · EDIFIER Lolli Pro 3i | 连接/状态 | 已连接并就绪 | 左耳 75% · 右耳 73% · 充电盒 离线 | 连接耳机 | 刷新状态 | 断开

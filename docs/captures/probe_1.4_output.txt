@@ -1,0 +1,18 @@
+目标: EDIFIER Lolli Pro 3i 6C:16:29:7F:AD:57
+RFCOMM 连接中...
+SPP 已连接
+TX: AA EC D8 00 00 6E
+RX: hdr=BB app=EC cmd=D8 payload=C3 01 01 02 01 01 01 01 00 01 01 01 00 1D 01 00 29 E4 00 50 04 20 01 00 00 00 02
+D8 响应 payload(27): C3 01 01 02 01 01 01 01 00 01 01 01 00 1D 01 00 29 E4 00 50 04 20 01 00 00 00 02
+TX: AA EC F2 00 00 88
+RX: hdr=BB app=EC cmd=F2 payload=03 59 58 00 03 11
+状态响应 payload(6): 03 59 58 00 03 11
+解析: 左耳=89% 右耳=88% 充电盒=离线
+TX: AA EC CC 00 00 62
+RX: hdr=BB app=EC cmd=CC payload=22 04
+降噪状态 payload: 22 04
+TX: AA EC 7C 00 00 12
+（3 秒内无 cmd=7C 响应）
+TX: AA EC 91 00 00 27
+RX: hdr=BB app=EC cmd=91 payload=0C 00
+解码状态(145) payload: 0C 00

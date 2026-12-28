@@ -1,0 +1,20 @@
+# Gradle / Kotlin / IDE 本地状态
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+
+# 构建产物
+**/build/
+build/
+
+# 官方 APK（专有二进制且超过 GitHub 100MB 限制；不进仓库）
+EDIFIER Connect_8.5.7.apk
+
+# 原始蓝牙抓包/栈日志（可能包含周围设备 MAC 等隐私信息）
+docs/captures/*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db

@@ -1,0 +1,98 @@
+package com.kewen.pureheadphone.protocol
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LolliCommandsTest {
+    @Test
+    fun d8QueryAndValidation() {
+        assertEquals("AA EC D8 00 00 6E", FrameCodec.toHex(LolliCommands.d8Query()))
+        val payload = FrameCodec.hexToBytes("C3 01 01 02 01 01 01 01 00 01 01 01 00 1D 01 00 29 E4 00 50 04 20 01 00 00 00 02")
+        val ok = Frame(0xBB, 0xEC, 0xD8, payload)
+        assertTrue(LolliCommands.isValidD8Response(ok))
+        val wrongLen = Frame(0xBB, 0xEC, 0xD8, payload.copyOf(payload.size - 1))
+        assertTrue(!LolliCommands.isValidD8Response(wrongLen))
+        val wrongApp = Frame(0xBB, 0x00, 0xD8, payload)
+        assertTrue(!LolliCommands.isValidD8Response(wrongApp))
+    }
+
+    @Test
+    fun parseDeviceStateSamples() {
+        assertEquals(
+            LolliResult.Ok(DeviceState(100, 100, null)),
+            LolliCommands.parseState(FrameCodec.hexToBytes("03 64 64 00 03 11")),
+        )
+        assertEquals(
+            LolliResult.Ok(DeviceState(89, 88, null)),
+            LolliCommands.parseState(FrameCodec.hexToBytes("03 59 58 00 03 11")),
+        )
+        assertEquals(
+            LolliResult.Ok(DeviceState(100, 99, 80)),
+            LolliCommands.parseState(FrameCodec.hexToBytes("03 64 63 50 03 11")),
+        )
+        assertTrue(LolliCommands.parseState(byteArrayOf(0x03, 0x64)) is LolliResult.Err)
+        assertTrue(LolliCommands.parseState(FrameCodec.hexToBytes("03 99 64 00 03 11")) is LolliResult.Err)
+        assertTrue(LolliCommands.parseState(FrameCodec.hexToBytes("03 64 64 C8 03 11")) is LolliResult.Err)
+    }
+
+    @Test
+    fun ancGoldensAndParsing() {
+        assertEquals("AA EC C1 00 02 22 01 7C", FrameCodec.toHex(LolliCommands.setAnc(AncMode.DEEP)))
+        assertEquals("AA EC C1 00 02 22 02 7D", FrameCodec.toHex(LolliCommands.setAnc(AncMode.COMFORT)))
+        assertEquals("AA EC C1 00 02 22 03 7E", FrameCodec.toHex(LolliCommands.setAnc(AncMode.WIND)))
+        assertEquals("AA EC C1 00 02 22 04 7F", FrameCodec.toHex(LolliCommands.setAnc(AncMode.AMBIENT)))
+        assertEquals("AA EC C1 00 02 22 05 80", FrameCodec.toHex(LolliCommands.setAnc(AncMode.OFF)))
+        assertEquals("AA EC CC 00 00 62", FrameCodec.toHex(LolliCommands.ancQuery()))
+
+        AncMode.entries.forEach { mode ->
+            assertEquals(LolliResult.Ok(mode), LolliCommands.parseAnc(byteArrayOf(0x22, mode.value.toByte())))
+        }
+        assertTrue(LolliCommands.parseAnc(byteArrayOf(0x22)) is LolliResult.Err)
+        assertTrue(LolliCommands.parseAnc(byteArrayOf(0x21, 0x01)) is LolliResult.Err)
+        assertTrue(LolliCommands.parseAnc(byteArrayOf(0x22, 0x06)) is LolliResult.Err)
+    }
+
+    @Test
+    fun eqGoldensAndParsing() {
+        assertEquals("AA EC C4 00 01 00 5B", FrameCodec.toHex(LolliCommands.setEq(EqPreset.CLASSIC)))
+        assertEquals("AA EC C4 00 01 01 5C", FrameCodec.toHex(LolliCommands.setEq(EqPreset.BASS)))
+        assertEquals("AA EC D5 00 00 6B", FrameCodec.toHex(LolliCommands.eqQuery()))
+        EqPreset.entries.forEach { p ->
+            assertEquals(LolliResult.Ok(p), LolliCommands.parseEqIndex(byteArrayOf(p.value.toByte())))
+        }
+        assertTrue(LolliCommands.parseEqIndex(byteArrayOf()) is LolliResult.Err)
+        assertTrue(LolliCommands.parseEqIndex(byteArrayOf(0x09)) is LolliResult.Err)
+    }
+
+    @Test
+    fun codecGoldensAndParsing() {
+        assertEquals("AA EC 91 00 00 27", FrameCodec.toHex(LolliCommands.codecQuery()))
+        assertEquals("AA EC 92 00 02 0C 00 36", FrameCodec.toHex(LolliCommands.setLdac(LdacOption.OFF)))
+        assertEquals("AA EC 92 00 02 0C 01 37", FrameCodec.toHex(LolliCommands.setLdac(LdacOption.KHZ_44_48)))
+        assertEquals("AA EC 92 00 02 0C 02 38", FrameCodec.toHex(LolliCommands.setLdac(LdacOption.KHZ_96)))
+        assertEquals(LolliResult.Ok(LdacOption.OFF), LolliCommands.parseCodec(FrameCodec.hexToBytes("0C 00")))
+        assertEquals(LolliResult.Ok(LdacOption.KHZ_44_48), LolliCommands.parseCodec(FrameCodec.hexToBytes("0C 01")))
+        assertEquals(LolliResult.Ok(LdacOption.KHZ_96), LolliCommands.parseCodec(FrameCodec.hexToBytes("0C 02")))
+        assertTrue(LolliCommands.parseCodec(byteArrayOf(0x0C)) is LolliResult.Err)
+        assertTrue(LolliCommands.parseCodec(FrameCodec.hexToBytes("0B 01")) is LolliResult.Err)
+        assertTrue(LolliCommands.parseCodec(FrameCodec.hexToBytes("0C 09")) is LolliResult.Err)
+    }
+
+    @Test
+    fun oneToTwoAndTapGoldens() {
+        assertEquals("AA EC 7C 00 00 12", FrameCodec.toHex(LolliCommands.oneToTwoQuery()))
+        assertEquals("AA EC F0 00 01 01 88", FrameCodec.toHex(LolliCommands.tapQuery(1)))
+        assertEquals("AA EC F0 00 01 04 8B", FrameCodec.toHex(LolliCommands.tapQuery(4)))
+        assertEquals("AA EC F1 00 02 01 07 91", FrameCodec.toHex(LolliCommands.tapSet(1, 7)))
+        assertEquals("AA EC F1 00 02 01 08 92", FrameCodec.toHex(LolliCommands.tapSet(1, 8)))
+    }
+
+    @Test
+    fun deviceExceptionMessages() {
+        assertEquals("请将耳机的左右耳放入您的双耳", LolliCommands.deviceExceptionMessage(byteArrayOf(0x06)))
+        val unknown = LolliCommands.deviceExceptionMessage(byteArrayOf(0x09))
+        assertTrue(unknown.contains("09"))
+        assertTrue(LolliCommands.deviceExceptionMessage(byteArrayOf()).contains("未知"))
+    }
+}
