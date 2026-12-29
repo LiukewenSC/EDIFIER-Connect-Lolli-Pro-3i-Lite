@@ -33,6 +33,7 @@ import com.kewen.pureheadphone.session.HeadphoneSession
 import com.kewen.pureheadphone.transport.BluetoothSppTransport
 import com.kewen.pureheadphone.transport.TargetDeviceFinder
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,7 +52,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var stateJob: Job? = null
     private var eventJob: Job? = null
     private var autoReconnectJob: Job? = null
+    private var connectJob: Job? = null
     private var userDisconnected = false
+    private var exited = false
     private var statusSeq = 0L
 
     private val _connection = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -87,6 +90,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
     private val _permissionDenied = MutableStateFlow(false)
     val permissionDenied: StateFlow<Boolean> = _permissionDenied.asStateFlow()
+
+    init {
+        // 进入应用（冷启动 / 新建 Activity + ViewModel）自动尝试连接一次；从后台回到前台不重复触发。
+        connect()
+    }
 
     private fun setStatus(text: String) {
         _status.value = text
@@ -140,6 +148,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun connect() {
+        if (exited) return
         if (!hasBluetoothPermission()) {
             _permissionDenied.value = true
             setStatus("需要「附近设备」权限才能连接 Lolli Pro 3i")
@@ -147,6 +156,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         _permissionDenied.value = false
         if (_busy.value) return
+        if (adapter?.isEnabled != true) {
+            setStatus("请先开启系统蓝牙")
+            return
+        }
         val device = TargetDeviceFinder.findPairedTarget(adapter)
         if (device == null) {
             setStatus("请先在系统蓝牙中配对并连接 Lolli Pro 3i")
@@ -155,7 +168,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _busy.value = true
         userDisconnected = false
         _syncedAt.value = null
-        viewModelScope.launch {
+        connectJob = viewModelScope.launch {
             autoReconnectJob?.cancel()
             _reconnecting.value = false
             session?.disconnect()
@@ -185,6 +198,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _syncedAt.value = null
             setStatus("已断开")
         }
+    }
+
+    /**
+     * 确认退出时的同步清理：断开并关闭当前会话（含连接中的 pending socket），
+     * 取消进行中的连接 / 自动重连 / 刷新等全部任务。幂等；在 onCleared 兜底重复调用安全。
+     */
+    fun shutdown() {
+        if (exited) return
+        exited = true
+        userDisconnected = true
+        autoReconnectJob?.cancel()
+        autoReconnectJob = null
+        _reconnecting.value = false
+        connectJob?.cancel()
+        connectJob = null
+        val s = session
+        session = null
+        s?.closeNow()
+        viewModelScope.cancel()
+    }
+
+    override fun onCleared() {
+        shutdown()
+        super.onCleared()
     }
 
     /** 设备在 LDAC/A2DP 重协商等场景下会短暂断开 SPP：非用户主动断开时自动重连（有限次）。 */

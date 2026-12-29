@@ -1,6 +1,9 @@
 package com.kewen.pureheadphone.ui
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -124,6 +127,12 @@ fun ConsoleHome(
     }
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 private fun snackbarBottomPadding(ready: Boolean, showSettings: Boolean, sheetOpen: Boolean): Dp = when {
     !ready || showSettings -> 8.dp
     sheetOpen -> 84.dp
@@ -161,6 +170,7 @@ fun ConsoleApp(viewModel: AppViewModel) {
     var settingsReturnTab by rememberSaveable { mutableStateOf(ConsoleTab.Control) }
     var sheetKey by rememberSaveable { mutableStateOf<String?>(null) }
     var ancContextKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var showExitDialog by rememberSaveable { mutableStateOf(false) }
 
     // 断连（非就绪）时清空就绪态 UI 状态并回到落地页；重新就绪后默认从「控制」Tab 开始。
     LaunchedEffect(ready) {
@@ -189,12 +199,13 @@ fun ConsoleApp(viewModel: AppViewModel) {
         settingsOpen = showSettings,
         activeTab = homeTab,
     )
-    BackHandler(enabled = backAction != ConsoleBackAction.System) {
+    // 顶层返回不再直接交给系统退出，而是弹出退出确认框；对话框打开时再次按返回由 onDismissRequest 等价取消。
+    BackHandler(enabled = true) {
         when (backAction) {
             ConsoleBackAction.CloseSheet -> sheetKey = null
             ConsoleBackAction.CloseSettings -> closeSettings()
             ConsoleBackAction.GoToControl -> homeTab = ConsoleTab.Control
-            ConsoleBackAction.System -> Unit
+            ConsoleBackAction.ConfirmExit -> showExitDialog = true
         }
     }
 
@@ -312,6 +323,17 @@ fun ConsoleApp(viewModel: AppViewModel) {
                     shape = RoundedCornerShape(12.dp),
                     containerColor = ConsoleTokens.Snackbar,
                     contentColor = ConsoleTokens.OnInk,
+                )
+            }
+            if (showExitDialog) {
+                ExitConfirmDialog(
+                    connected = ready,
+                    onCancel = { showExitDialog = false },
+                    onConfirm = {
+                        showExitDialog = false
+                        viewModel.shutdown()
+                        context.findActivity()?.finishAndRemoveTask()
+                    },
                 )
             }
         }

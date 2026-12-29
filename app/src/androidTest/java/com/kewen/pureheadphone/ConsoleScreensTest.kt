@@ -40,6 +40,7 @@ import com.kewen.pureheadphone.protocol.TouchSetting
 import com.kewen.pureheadphone.session.ConnectionState
 import com.kewen.pureheadphone.ui.ConsoleScreen
 import com.kewen.pureheadphone.ui.ConsoleUiState
+import com.kewen.pureheadphone.ui.ExitConfirmDialog
 import com.kewen.pureheadphone.ui.LandingScreen
 import com.kewen.pureheadphone.ui.LandingUiState
 import com.kewen.pureheadphone.ui.SettingsScreen
@@ -907,7 +908,7 @@ class ConsoleScreensTest {
     }
 
     @Test
-    fun landing_disconnectedBusy_disablesPrimary() {
+    fun landing_disconnectedBusy_showsConnectingProgress() {
         setLanding(
             initial = LandingUiState(
                 connection = ConnectionState.Disconnected,
@@ -915,6 +916,59 @@ class ConsoleScreensTest {
                 busy = true,
             ),
         )
-        composeRule.onNodeWithTag("landing_primary").assertTextContains("连接耳机").assertIsNotEnabled()
+        composeRule.onNodeWithTag("landing_status").assertTextEquals("正在连接")
+        composeRule.onNodeWithText("正在连接 Lolli Pro 3i…").assertExists()
+        composeRule.onNodeWithTag("landing_primary").assertTextContains("连接中…").assertIsNotEnabled()
+    }
+
+    @Test
+    fun landing_permissionDenied_takesPriorityOverBusyDisconnected() {
+        setLanding(
+            initial = LandingUiState(
+                connection = ConnectionState.Disconnected,
+                needsPermission = true,
+                permissionDenied = true,
+                busy = true,
+            ),
+        )
+        composeRule.onNodeWithTag("landing_status").assertTextEquals("需要附近设备权限")
+        composeRule.onNodeWithTag("landing_primary").assertTextContains("授予附近设备权限")
+    }
+
+    @Test
+    fun exitConfirmDialog_connected_showsDisconnectHintAndCallbacks() {
+        val cancels = mutableListOf<Boolean>()
+        val confirms = mutableListOf<Boolean>()
+        composeRule.setContent {
+            ConsoleTheme {
+                ExitConfirmDialog(
+                    connected = true,
+                    onCancel = { cancels += true },
+                    onConfirm = { confirms += true },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("exit_dialog").assertExists()
+        composeRule.onNodeWithText("退出 EDIFIER Lite？").assertExists()
+        composeRule.onNodeWithText("退出后将断开与 Lolli Pro 3i 的连接").assertExists()
+        composeRule.onNodeWithTag("exit_cancel").assertTextContains("取消").performClick()
+        composeRule.onNodeWithTag("exit_confirm").assertTextContains("退出").performClick()
+        assertEquals(listOf(true), cancels)
+        assertEquals(listOf(true), confirms)
+    }
+
+    @Test
+    fun exitConfirmDialog_disconnected_showsGenericHint() {
+        composeRule.setContent {
+            ConsoleTheme {
+                ExitConfirmDialog(connected = false, onCancel = {}, onConfirm = {})
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("exit_dialog").assertExists()
+        composeRule.onNodeWithText("退出 EDIFIER Lite？").assertExists()
+        composeRule.onNodeWithText("确定退出应用？").assertExists()
+        composeRule.onNodeWithText("退出后将断开与 Lolli Pro 3i 的连接").assertDoesNotExist()
     }
 }

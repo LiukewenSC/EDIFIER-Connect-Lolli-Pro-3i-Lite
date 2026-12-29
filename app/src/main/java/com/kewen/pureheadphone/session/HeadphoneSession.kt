@@ -74,6 +74,12 @@ class HeadphoneSession(
         stateMachine.onConnectStarted()
         try {
             transport.connect(10_000)
+        } catch (e: CancellationException) {
+            // 取消（退出应用 / 主动中止）不是连接失败：关闭传输并向上传递取消
+            runCatching { transport.close() }
+            _state.value = ConnectionState.Disconnected
+            stateMachine.onDisconnected()
+            throw e
         } catch (e: Exception) {
             _state.value = ConnectionState.Failed("连接失败: ${e.message ?: e.javaClass.simpleName}")
             return false
@@ -122,13 +128,22 @@ class HeadphoneSession(
     }
 
     suspend fun disconnect() {
+        closeNow()
+        failWaiters("已断开")
+    }
+
+    /**
+     * 同步关闭会话（供退出清理使用）：立即关闭 socket（含正在建立的）、停止读循环、清空待处理命令并复位状态；
+     * 不依赖调用方协程作用域，可重复调用。等待中的请求协程由调用方取消其作用域结束。
+     */
+    fun closeNow() {
         closedByUser = true
         readJob?.cancel()
         readJob = null
-        transport.close()
+        runCatching { transport.close() }
+        pending.clear()
         if (_state.value !is ConnectionState.Failed) _state.value = ConnectionState.Disconnected
         stateMachine.onDisconnected()
-        failWaiters("已断开")
     }
 
     private suspend fun fail(reason: String) {

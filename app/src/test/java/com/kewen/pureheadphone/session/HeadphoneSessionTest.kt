@@ -7,8 +7,10 @@ import com.kewen.pureheadphone.transport.SppTransport
 import com.kewen.pureheadphone.transport.TargetDeviceFinder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,10 +39,13 @@ class FakeSppTransport : SppTransport {
     var failConnect = false
     private var channel = Channel<ByteArray>(Channel.UNLIMITED)
     var connectCalls = 0
+    var closeCalls = 0
+    var connectDelayMs = 0L
 
     override suspend fun connect(timeoutMs: Long) {
         connectCalls++
         if (failConnect) throw IOException("refused")
+        if (connectDelayMs > 0) delay(connectDelayMs)
         if (channel.isClosedForReceive) channel = Channel(Channel.UNLIMITED)
     }
 
@@ -52,6 +57,7 @@ class FakeSppTransport : SppTransport {
     override suspend fun read(): ByteArray? = channel.receiveCatching().getOrNull()
 
     override fun close() {
+        closeCalls++
         channel.close()
     }
 
@@ -231,5 +237,35 @@ class HeadphoneSessionTest {
         val st = session.state.value
         assertTrue(st is ConnectionState.Failed)
         assertTrue((st as ConnectionState.Failed).reason.contains("连接失败"))
+    }
+
+    @Test
+    fun closeNowClosesTransportSynchronouslyAndIsRepeatable() = runBlocking {
+        val transport = FakeSppTransport()
+        scriptBasic(transport)
+        val session = HeadphoneSession(transport, this, handshakeTimeoutMs = 300, commandTimeoutMs = 300)
+        assertTrue(session.connect())
+        assertEquals(ConnectionState.Ready, session.state.value)
+
+        session.closeNow()
+        assertEquals(ConnectionState.Disconnected, session.state.value)
+        assertTrue(transport.closeCalls >= 1)
+        // 重复关闭不抛异常、状态保持 Disconnected
+        session.closeNow()
+        assertEquals(ConnectionState.Disconnected, session.state.value)
+    }
+
+    @Test
+    fun connectCancellationRethrowsAndClosesTransport() = runBlocking {
+        val transport = FakeSppTransport()
+        transport.connectDelayMs = 10_000
+        val session = HeadphoneSession(transport, this, handshakeTimeoutMs = 300, commandTimeoutMs = 300)
+        val job = launch { session.connect() }
+        delay(50)
+        job.cancelAndJoin()
+        assertTrue(job.isCancelled)
+        assertTrue(transport.closeCalls >= 1)
+        assertFalse(session.state.value is ConnectionState.Failed)
+        assertEquals(ConnectionState.Disconnected, session.state.value)
     }
 }

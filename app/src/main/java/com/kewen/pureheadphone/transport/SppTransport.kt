@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,35 +23,46 @@ interface SppTransport {
 
 /** 任务 4.2：经典蓝牙 RFCOMM（SPP）连接实现，UUID 为 Lolli Pro 3i 实测的 edf00000-edfe-dfed-fedf-edfedfedfedf。 */
 class BluetoothSppTransport(private val device: BluetoothDevice) : SppTransport {
+    /** 当前已建立或正在建立的 socket；创建后立即登记，供 close() / 取消 / 失败路径统一关闭。 */
+    @Volatile
     private var socket: BluetoothSocket? = null
 
     @SuppressLint("MissingPermission")
-    override suspend fun connect(timeoutMs: Long) = coroutineScope {
-        val s = withContext(Dispatchers.IO) {
-            device.createRfcommSocketToServiceRecord(SPP_UUID)
-        }
-        val error = AtomicReference<Throwable?>(null)
-        val job = launch(Dispatchers.IO) {
-            try {
-                s.connect()
-            } catch (t: Throwable) {
-                error.set(t)
+    override suspend fun connect(timeoutMs: Long): Unit = coroutineScope {
+        var job: Job? = null
+        try {
+            val s = withContext(Dispatchers.IO) {
+                device.createRfcommSocketToServiceRecord(SPP_UUID).also { created ->
+                    synchronized(this@BluetoothSppTransport) {
+                        runCatching { socket?.close() }
+                        socket = created
+                    }
+                }
             }
+            val error = AtomicReference<Throwable?>(null)
+            job = launch(Dispatchers.IO) {
+                try {
+                    s.connect()
+                } catch (t: Throwable) {
+                    error.set(t)
+                }
+            }
+            val finished = withTimeoutOrNull(timeoutMs) {
+                job.join()
+                true
+            } ?: false
+            if (!finished) {
+                throw IOException("SPP 连接超时（${timeoutMs}ms）")
+            }
+            error.get()?.let {
+                throw IOException("SPP 连接失败: ${it.message ?: it.javaClass.simpleName}", it)
+            }
+        } catch (t: Throwable) {
+            // 超时、连接失败或协程取消（退出应用）都关闭当前 socket 并终止阻塞中的 connect
+            job?.cancel()
+            closeSocket(socket)
+            throw t
         }
-        val finished = withTimeoutOrNull(timeoutMs) {
-            job.join()
-            true
-        } ?: false
-        if (!finished) {
-            runCatching { s.close() }
-            job.cancel()
-            throw IOException("SPP 连接超时（${timeoutMs}ms）")
-        }
-        error.get()?.let {
-            runCatching { s.close() }
-            throw IOException("SPP 连接失败: ${it.message ?: it.javaClass.simpleName}", it)
-        }
-        socket = s
     }
 
     override suspend fun write(bytes: ByteArray) = withContext(Dispatchers.IO) {
@@ -71,9 +83,15 @@ class BluetoothSppTransport(private val device: BluetoothDevice) : SppTransport 
     }
 
     override fun close() {
-        val s = socket
-        socket = null
-        runCatching { s?.close() }
+        closeSocket(socket)
+    }
+
+    private fun closeSocket(target: BluetoothSocket?) {
+        if (target == null) return
+        synchronized(this) {
+            if (socket === target) socket = null
+        }
+        runCatching { target.close() }
     }
 
     companion object {

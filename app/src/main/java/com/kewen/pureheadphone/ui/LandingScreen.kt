@@ -95,6 +95,16 @@ fun LandingScreen(
             buttonLoading = true,
             buttonAction = {},
         )
+        // 自动/手动连接刚发起、会话尚未切到 Connecting 的首帧也按「正在连接」展示，避免闪现「连接耳机」。
+        state.busy && state.connection is ConnectionState.Disconnected -> LandingView(
+            title = "正在连接",
+            description = "正在连接 Lolli Pro 3i…",
+            icon = ConsoleIcons.Earbuds,
+            buttonText = "连接中…",
+            buttonEnabled = false,
+            buttonLoading = true,
+            buttonAction = {},
+        )
         state.connection is ConnectionState.Failed -> LandingView(
             title = "连接失败",
             description = state.status?.takeIf { it.isNotBlank() } ?: state.connection.reason,

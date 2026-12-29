@@ -15,11 +15,12 @@ import com.kewen.pureheadphone.session.ConnectionState
 /** 就绪态底部的两个平级 Tab（默认「控制」）。 */
 enum class ConsoleTab { Control, Touch }
 
-/** 系统设置页返回后应执行的动作（按优先级由高到低）。 */
-enum class ConsoleBackAction { CloseSheet, CloseSettings, GoToControl, System }
+/** 系统返回键在本应用内应执行的动作（按优先级由高到低；ConfirmExit 为顶层最终动作）。 */
+enum class ConsoleBackAction { CloseSheet, CloseSettings, GoToControl, ConfirmExit }
 
 /**
- * 统一解析返回键行为：抽屉 > 设置页 > 触控 Tab > 交还系统。
+ * 统一解析返回键行为：抽屉 > 设置页 > 触控 Tab > 顶层确认退出。
+ * 控制台「控制」Tab 根页面与落地页根页面均走 ConfirmExit，由界面弹出退出确认框。
  * 纯函数便于在没有 Activity 的情况下单测。
  */
 fun resolveConsoleBack(
@@ -30,7 +31,7 @@ fun resolveConsoleBack(
     sheetOpen -> ConsoleBackAction.CloseSheet
     settingsOpen -> ConsoleBackAction.CloseSettings
     activeTab == ConsoleTab.Touch -> ConsoleBackAction.GoToControl
-    else -> ConsoleBackAction.System
+    else -> ConsoleBackAction.ConfirmExit
 }
 
 /** C1 控制页（「控制」Tab）的展示状态（无状态 Composable 的输入）。 */
