@@ -216,5 +216,19 @@ ui/icons/ConsoleIcons.kt
 
 ## Open Questions
 
-- 是否在后续变更中把 240（`tapQuery`）接入 `refreshAll`，让触控编辑页首次进入即显示设备当前值（本次不扩大范围，沿用「未设置」占位）。
 - 深色主题是否作为后续独立变更（本次固定浅色）。
+
+## Decisions（2026-12-28 追加：触控当前值回读与降噪子项）
+
+见 `specs/touch-controls/spec.md` 与 `docs/lolli-pro-3i-commands.md` §11 追加抓帧。解决原 Open Question「240 接入 refreshAll」并补齐降噪子项。
+
+1. **240/241 回包统一解析**：真机抓帧确认 payload = `[group, class1, class2?]`（官方 `ControlSettingViewModel.updateGroupSelected`）；`group`=combineIndex，`class1`=顶层动作，`class2`=降噪模式 5 位子项位图（bit0 深度降噪、bit1 舒适降噪、bit2 防风噪、bit3 环境声、bit4 降噪关）。241 顶层普通动作回包 2 字节，降噪模式回包 3 字节并伴随设备 240 上报。`LolliCommands.parseTapState` 解析，无效长度/未知动作值返回 `Err`。
+2. **数据模型**：`TouchSetting(action: TouchAction, subMask: Int?)` 取代裸 `TouchAction`；`AncTouchOption` 枚举绑定 bit0..4 ↔ `AncMode`；`TouchMap` 增加 `sideGestureOf` 反查、`key`、`setAncSubFrame`、位图选中/计数/标签、`toggleAncMask`、`isValidAncMask`（最初按官方客户端规则实现 2~3 项校验；**同日按用户要求解除为 1~5 项**，仅拦截取消最后一项，见第 13 组任务与 §Decisions 追加说明）。
+3. **ViewModel 读取与更新**：`refreshAll` 末尾调用 `queryTouch(s)`，顺序查询 6 个 combineIndex 的 240（单条 1.2s 超时，失败/非法静默跳过，不弹 Snackbar），聚合后一次性替换 `_touchValues`；`connect()` 开始、`disconnect()`、进入 Disconnected 时清空旧值；`onEvent` 收到 240/241 帧同步更新；`selectTouch` 成功后按回包解析（降噪模式带回 mask）；新增 `toggleTouchAncSub(side, gesture, option)`：本地校验（越界仅 `setStatus("只能选择 2~3 项")` 不下发）→ 241 `[ci, 07, newMask]` → 以回包解析更新，失败/超时保持原值并提示。
+4. **UI**：`TouchEditScreen` 在动作列表的「降噪模式」行下方展开子项面板（仅当前动作=降噪模式时）：米白底圆角块、标题「降噪子项」+「已选 n/5」、5 个 `AncSubChip`（3+2 两行，48dp 高、`toggleable` Checkbox 语义、`testTag` `touch_anc_sub_<OPTION>`，选中=浅橙底+橙描边+勾）；busy/未就绪禁用；面板 `testTag` `touch_anc_sub_panel`、计数 `touch_anc_sub_count`。说明文案更新为「降噪模式可自由选择 1~5 个档位参与触控循环；场景模式及其他动作直接切换。」（原按官方 2~3 项实现，同日按用户要求解除，见文末追加说明）；首页摘要仍只显示动作名（用户确认）。
+5. **测试**：JVM 增加 `TouchModelsTest`（反查、位序、mask 解码 0x13/0x19、2~3 校验、子项写帧黄金帧）与 `LolliCommandsTest`（240 回包、241 回显、异常解析）；Compose UI 测试增加子项面板显示、切右耳隐藏、点击回调、busy 禁用与点击不触发，更新旧文案断言。
+6. **场景模式边界**：官方实测 Lolli Pro 3i 场景模式在触控中无子项（2 字节回包、界面无子菜单），保持仅顶层下发。
+
+### 追加（2026-12-28）：解除 2~3 项限制
+
+用户要求让 5 个降噪档位全部可写入耳机触控循环。协议 `mask` 本身是 5 位、固件仅存储位图，2~3 项只是官方客户端规则；本 App 将 `ANC_SUB_MIN=1 / ANC_SUB_MAX=5`，`TouchMap.isValidAncMask(newMask)` 仅拦截计数为 0 的取消操作（提示「至少选择 1 项」），其余 1~5 项（含全选 `0x1F`）均允许下发 `[combineIndex, 0x07, mask]`；UI 计数改「已选 n/5」。全选写帧 `AA EC F1 00 03 01 07 1F B1`。固件是否接受 `0x1F` 并持久化已由真机验证通过（2026-12-29：全选后杀进程重启，240 回读仍为 `0x1F`，见 tasks.md 第 13 组与验证文档 §10.4）。

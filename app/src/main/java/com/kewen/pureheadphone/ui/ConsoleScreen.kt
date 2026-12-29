@@ -2,61 +2,47 @@ package com.kewen.pureheadphone.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kewen.pureheadphone.protocol.AncMode
 import com.kewen.pureheadphone.protocol.DeviceState
-import com.kewen.pureheadphone.protocol.EarSide
 import com.kewen.pureheadphone.protocol.EqPreset
 import com.kewen.pureheadphone.protocol.LdacOption
 import com.kewen.pureheadphone.protocol.SceneMode
-import com.kewen.pureheadphone.protocol.TouchAction
-import com.kewen.pureheadphone.protocol.TouchGesture
 import com.kewen.pureheadphone.ui.components.ConsoleCard
-import com.kewen.pureheadphone.ui.components.ConsoleIconButton
+import com.kewen.pureheadphone.ui.components.ConsoleTopBar
 import com.kewen.pureheadphone.ui.components.CurrentValueHint
-import com.kewen.pureheadphone.ui.components.DashedHairline
 import com.kewen.pureheadphone.ui.components.PillOption
 import com.kewen.pureheadphone.ui.components.SectionHeader
 import com.kewen.pureheadphone.ui.components.SegmentedControl
 import com.kewen.pureheadphone.ui.components.SelectTile
-import com.kewen.pureheadphone.ui.components.StatusPill
+import com.kewen.pureheadphone.ui.components.SyncFooter
 import com.kewen.pureheadphone.ui.icons.ConsoleIcons
 import com.kewen.pureheadphone.ui.theme.ConsoleDimens
 import com.kewen.pureheadphone.ui.theme.ConsoleTextStyles
@@ -78,15 +64,10 @@ private fun ldacSegmentLabel(option: LdacOption): String = when (option) {
     LdacOption.KHZ_96 -> "96kHz"
 }
 
-private fun gestureSummaryLabel(gesture: TouchGesture): String = when (gesture) {
-    TouchGesture.DOUBLE_TAP -> "轻触 2 下"
-    TouchGesture.TRIPLE_TAP -> "轻触 3 下"
-    TouchGesture.LONG_PRESS -> "长按"
-}
-
 /**
- * C1 一屏控制台首页：顶栏 + 电量卡 + 降噪 + 音效 + LDAC + 触控摘要 + 底部同步时间。
- * 无状态，所有交互通过回调上抛；纵向可滚动，底部同步时间固定在滚动区之外。
+ * C2「控制」Tab：顶栏 + 电量卡 + 降噪 + 场景模式 + 音效 + LDAC + 底部同步时间。
+ * 不再包含触控摘要；5 个控制区在 412×915 内完整可见，更小屏幕 / 大字体可纵向滚动。
+ * 无状态，所有交互通过回调上抛。
  */
 @Composable
 fun ConsoleScreen(
@@ -95,7 +76,6 @@ fun ConsoleScreen(
     onEq: (EqPreset) -> Unit,
     onScene: (SceneMode) -> Unit,
     onLdac: (LdacOption) -> Unit,
-    onEditTouch: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -103,18 +83,17 @@ fun ConsoleScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(ConsoleTokens.Bg)
-            .padding(horizontal = ConsoleDimens.ScreenPadding),
+            .background(ConsoleTokens.Bg),
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
+                .padding(horizontal = ConsoleDimens.ScreenPadding)
                 .testTag("console_root"),
         ) {
-            Spacer(Modifier.height(8.dp))
-            ConsoleTopBar(onOpenSettings = onOpenSettings)
-            Spacer(Modifier.height(6.dp))
+            ConsoleTopBar(title = "Lolli Pro 3i", onOpenSettings = onOpenSettings)
+            Spacer(Modifier.height(4.dp))
             BatteryCard(battery = state.battery)
             Spacer(Modifier.height(ConsoleDimens.SectionGap))
             AncSection(anc = state.anc, enabled = enabled, onAnc = onAnc)
@@ -124,36 +103,11 @@ fun ConsoleScreen(
             EqSection(eq = state.eq, scene = state.scene, enabled = enabled, onEq = onEq)
             Spacer(Modifier.height(ConsoleDimens.SectionGap))
             LdacSection(ldac = state.ldac, enabled = enabled, onLdac = onLdac)
-            Spacer(Modifier.height(ConsoleDimens.SectionGap))
-            TouchSummarySection(values = state.touchValues, onEditTouch = onEditTouch)
             Spacer(Modifier.height(16.dp))
         }
-        SyncFooter(syncedAtLabel = state.syncedAtLabel)
-    }
-}
-
-@Composable
-private fun ConsoleTopBar(onOpenSettings: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text("EDIFIER LITE", style = ConsoleTextStyles.Kicker)
-            Text(
-                text = "Lolli Pro 3i",
-                style = ConsoleTextStyles.DeviceTitle,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+        Box(modifier = Modifier.padding(horizontal = ConsoleDimens.ScreenPadding)) {
+            SyncFooter(syncedAtLabel = state.syncedAtLabel)
         }
-        StatusPill(text = "已连接", modifier = Modifier.testTag("console_status_pill"))
-        Spacer(Modifier.width(2.dp))
-        ConsoleIconButton(
-            icon = ConsoleIcons.Gear,
-            contentDescription = "设置",
-            onClick = onOpenSettings,
-            modifier = Modifier.testTag("settings_entry"),
-        )
     }
 }
 
@@ -168,7 +122,7 @@ private fun BatteryCard(battery: DeviceState?) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp, vertical = 16.dp),
+                .padding(vertical = 19.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BatteryColumn(
@@ -226,15 +180,19 @@ private fun RowScope.BatteryColumn(
     dashed: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.padding(horizontal = 15.dp)) {
+    Column(modifier = modifier.padding(horizontal = 17.dp)) {
         Text(label, style = ConsoleTextStyles.Hint, maxLines = 1)
         Text(
             text = value,
-            style = if (offlineStyle) ConsoleTextStyles.BatteryValueOffline else ConsoleTextStyles.BatteryValue,
+            style = if (offlineStyle) {
+                ConsoleTextStyles.BatteryValueOffline.copy(fontSize = 21.sp)
+            } else {
+                ConsoleTextStyles.BatteryValue.copy(fontSize = 29.sp, lineHeight = 33.sp)
+            },
             modifier = Modifier.padding(top = 5.dp),
             maxLines = 1,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         BatteryTrack(fraction = fraction, dashed = dashed)
     }
 }
@@ -389,116 +347,4 @@ private fun LdacSection(ldac: LdacOption?, enabled: Boolean, onLdac: (LdacOption
             itemTag = { "ldac_${it.name}" },
         )
     }
-}
-
-@Composable
-private fun TouchSummarySection(values: Map<String, TouchAction>, onEditTouch: () -> Unit) {
-    Column {
-        SectionHeader(title = "触控") {
-            Box(
-                modifier = Modifier
-                    .height(ConsoleDimens.TouchTarget)
-                    .clip(RoundedCornerShape(50))
-                    .clickable(role = Role.Button, onClick = onEditTouch)
-                    .testTag("touch_edit_entry")
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "编辑",
-                        style = ConsoleTextStyles.Label.copy(color = ConsoleTokens.AccentText, fontWeight = FontWeight.Bold),
-                    )
-                    Icon(
-                        imageVector = ConsoleIcons.ChevronRight,
-                        contentDescription = null,
-                        tint = ConsoleTokens.AccentText,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-        }
-        ConsoleCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("touch_summary"),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .padding(horizontal = 16.dp),
-            ) {
-                TouchColumn(
-                    side = EarSide.LEFT,
-                    values = values,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .padding(end = 16.dp)
-                        .testTag("touch_summary_LEFT"),
-                )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(ConsoleTokens.Divider),
-                )
-                TouchColumn(
-                    side = EarSide.RIGHT,
-                    values = values,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .padding(start = 16.dp)
-                        .testTag("touch_summary_RIGHT"),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TouchColumn(side: EarSide, values: Map<String, TouchAction>, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.padding(vertical = 8.dp).semantics(mergeDescendants = true) {}) {
-        Text(
-            text = side.label,
-            style = ConsoleTextStyles.SmallLabel.copy(letterSpacing = 0.6.sp),
-            modifier = Modifier.padding(bottom = 4.dp),
-        )
-        TouchGesture.entries.forEach { gesture ->
-            DashedHairline()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 7.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = gestureSummaryLabel(gesture),
-                    style = ConsoleTextStyles.TouchGesture,
-                    maxLines = 1,
-                )
-                Text(
-                    text = values["$side:$gesture"]?.label ?: "未设置",
-                    style = ConsoleTextStyles.TouchAction,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SyncFooter(syncedAtLabel: String?) {
-    Text(
-        text = if (syncedAtLabel != null) "已同步 $syncedAtLabel" else "尚未同步",
-        style = ConsoleTextStyles.Footer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .testTag("sync_label"),
-        textAlign = TextAlign.Start,
-    )
 }

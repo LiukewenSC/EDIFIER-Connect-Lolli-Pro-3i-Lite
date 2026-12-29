@@ -45,6 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kewen.pureheadphone.ui.ConsoleTab
 import com.kewen.pureheadphone.ui.icons.ConsoleIcons
 import com.kewen.pureheadphone.ui.theme.ConsoleDimens
 import com.kewen.pureheadphone.ui.theme.ConsoleTextStyles
@@ -66,6 +68,157 @@ fun ConsoleCard(
             .padding(contentPadding),
         content = content,
     )
+}
+
+/** 就绪态顶栏：kicker + 页面标题 + 已连接胶囊 + 设置齿轮。两个 Tab 共用。 */
+@Composable
+fun ConsoleTopBar(
+    title: String,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    kicker: String = "EDIFIER LITE",
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(66.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(kicker, style = ConsoleTextStyles.Kicker)
+            Text(
+                text = title,
+                style = ConsoleTextStyles.DeviceTitle,
+                modifier = Modifier.padding(top = 5.dp),
+                maxLines = 1,
+            )
+        }
+        StatusPill(text = "已连接", modifier = Modifier.testTag("console_status_pill"))
+        Spacer(Modifier.width(2.dp))
+        ConsoleIconButton(
+            icon = ConsoleIcons.Gear,
+            contentDescription = "设置",
+            onClick = onOpenSettings,
+            modifier = Modifier.testTag("settings_entry"),
+        )
+    }
+}
+
+/** 「已同步 HH:mm」/「尚未同步」：固定高 24dp、仅信息展示、无点击行为。 */
+@Composable
+fun SyncFooter(
+    syncedAtLabel: String?,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(24.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = if (syncedAtLabel != null) "已同步 $syncedAtLabel" else "尚未同步",
+            style = ConsoleTextStyles.Footer,
+            modifier = Modifier.testTag("sync_label"),
+            maxLines = 1,
+        )
+    }
+}
+
+/** 就绪态底部双 Tab 栏（「控制 / 触控」），固定不随页面滚动。 */
+@Composable
+fun ConsoleTabBar(
+    selectedTab: ConsoleTab,
+    onSelect: (ConsoleTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(ConsoleTokens.Surface)
+            .testTag("console_tabbar"),
+    ) {
+        ConsoleHairline()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ConsoleDimens.TabBarHeight - 1.dp)
+                .padding(horizontal = 18.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ConsoleTabItem(
+                label = "控制",
+                icon = ConsoleIcons.Sliders,
+                selected = selectedTab == ConsoleTab.Control,
+                onClick = { onSelect(ConsoleTab.Control) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("console_tab_control"),
+            )
+            ConsoleTabItem(
+                label = "触控",
+                icon = ConsoleIcons.Touch,
+                selected = selectedTab == ConsoleTab.Touch,
+                onClick = { onSelect(ConsoleTab.Touch) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("console_tab_touch"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConsoleTabItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .height(ConsoleDimens.TabItemHeight)
+            .clip(shape)
+            .background(if (selected) ConsoleTokens.Text else Color.Transparent, shape)
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) ConsoleTokens.OnInk else ConsoleTokens.TextSecondary,
+            modifier = Modifier.size(17.dp),
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text = label,
+            style = ConsoleTextStyles.Pill.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) ConsoleTokens.OnInk else ConsoleTokens.TextSecondary,
+            ),
+            maxLines = 1,
+        )
+        if (selected) {
+            Spacer(Modifier.width(7.dp))
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(ConsoleTokens.AccentIndicator),
+            )
+        }
+    }
 }
 
 /** 区块标题（左）+ 可选右侧说明/操作。 */
@@ -390,55 +543,6 @@ fun <T> SegmentedControl(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-    }
-}
-
-/** 单选行（触控动作列表用：左文案 + 右侧单选圈，高 48dp）。 */
-@Composable
-fun ChoiceRow(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(ConsoleDimens.TouchTarget)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.5f)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = if (selected) ConsoleTextStyles.RadioLabelSelected else ConsoleTextStyles.RadioLabel,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        RadioMark(selected = selected)
-    }
-}
-
-@Composable
-fun RadioMark(selected: Boolean, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(20.dp)
-            .clip(CircleShape)
-            .border(1.5.dp, if (selected) ConsoleTokens.Text else ConsoleTokens.Offline, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(ConsoleTokens.Text),
-            )
         }
     }
 }

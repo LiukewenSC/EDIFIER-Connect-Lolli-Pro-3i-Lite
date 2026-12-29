@@ -32,8 +32,9 @@ class AppShellUiTest {
         composeRule.onNodeWithText("连接前请确认").assertIsDisplayed()
         composeRule.onNodeWithText("已在系统蓝牙中配对并连接 Lolli Pro 3i").assertIsDisplayed()
         composeRule.onNodeWithText("EDIFIER Lite · 离线可用").assertIsDisplayed()
-        listOf("连接/状态", "降噪", "音效", "解码", "双设备", "触控").forEach { oldTab ->
-            composeRule.onAllNodesWithText(oldTab).assertCountEquals(0)
+        // 落地页不出现旧 6 个调试 tab，也不出现就绪态双 Tab（控制 / 触控）
+        listOf("连接/状态", "降噪", "音效", "解码", "双设备", "触控", "控制").forEach { tabText ->
+            composeRule.onAllNodesWithText(tabText).assertCountEquals(0)
         }
     }
 }

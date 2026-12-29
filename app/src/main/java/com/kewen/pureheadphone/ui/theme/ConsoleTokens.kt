@@ -32,23 +32,40 @@ object ConsoleTokens {
     val ConnectedText = Color(0xFF22643A)
     val DisabledContainer = Color(0xFFB9BDC4)
     val OnSurface = Color(0xFFFFFFFF)
+    val FieldBg = Color(0xFFFAFAF7)
+    val AccentIconBg = Color(0xFFFFE9DD)
+    val AncFieldBg = Color(0xFFFFFBF8)
+    val AccentBorderSoft = Color(0xFFF0D3C5)
+    val SheetDim = Color(0x7817191C)
+    val SheetHandle = Color(0xFFD7D8D2)
+    val CardBorderSoft = Color(0xFFE6E7E0)
+    val DashedOutline = Color(0xFFC9CBCF)
+    val InkSubtle = Color(0xFFB9BDC4)
 }
 
 /** 尺寸（dp）。 */
 object ConsoleDimens {
     val ScreenPadding = 20.dp
-    val SectionGap = 21.dp
+    val SectionGap = 26.dp
     val CardRadius = 18.dp
     val CardPaddingH = 16.dp
-    val TileRadius = 15.dp
-    val TileHeight = 86.dp
-    val SegmentRadius = 14.dp
-    val SegmentHeight = 48.dp
-    val SegmentInnerRadius = 11.dp
+    val TileRadius = 16.dp
+    val TileHeight = 94.dp
+    val SegmentRadius = 15.dp
+    val SegmentHeight = 50.dp
+    val SegmentInnerRadius = 12.dp
     val PillHeight = 48.dp
     val PrimaryButtonHeight = 52.dp
     val PrimaryButtonRadius = 16.dp
     val TouchTarget = 48.dp
+    val TabBarHeight = 68.dp
+    val TabItemHeight = 48.dp
+    val TouchFieldHeight = 56.dp
+    val SheetRadius = 28.dp
+    val SheetTileHeight = 52.dp
+    val SheetTileRadius = 14.dp
+    val AncChipHeight = 38.dp
+    val AncChipTouchTarget = 48.dp
 }
 
 /** 文本样式（字号/字重/颜色）。 */

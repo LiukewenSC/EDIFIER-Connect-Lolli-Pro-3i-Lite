@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDIFIER Lite · 两页化与触控设置重设计</title>
+<style>
+/* ============================================================
+   Board
+   ============================================================ */
+:root{
+  --s:.88;
+  --bg:#F2F2EE; --surface:#FFFFFF; --outline:#E3E4DE; --divider:#ECEDE7;
+  --text:#17191C; --text2:#4B4F56; --muted:#6B7078; --offline:#9A9EA6;
+  --accent:#E8552B; --accentI:#FF6B3D; --accentSoft:#FFF1EA; --accentText:#C33E17;
+  --track:#E7E8E2; --field:#F6F6F2; --success:#2FAE5B; --successText:#22643A;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#E9E8E2;color:#17191C;font-family:"MiSans","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit}
+.wrap{width:100%;max-width:1240px;margin:0 auto;padding:0 28px}
+[id]{scroll-margin-top:84px}
+
+.hero{background:#17191C;color:#F2F2EE;padding:48px 0 42px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-130px;top:-170px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(255,107,61,.20) 0,rgba(255,107,61,.05) 42%,transparent 68%);pointer-events:none}
+.hero .eyebrow{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.18em;font-weight:700;color:#FF9A75}
+.hero .eyebrow::before{content:"";width:26px;height:2px;border-radius:2px;background:#FF6B3D}
+.hero h1{font-size:42px;line-height:1.14;letter-spacing:-.025em;margin:16px 0 13px;font-weight:700}
+.hero p{font-size:14px;line-height:1.75;color:#B9BDC4;max-width:760px;margin:0}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.hero .meta span{border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.055);border-radius:999px;padding:6px 12px;font-size:11px;color:#DDE0E3;letter-spacing:.01em}
+.hero .meta span b{color:#FF9A75;font-weight:700}
+
+.section{padding:42px 0 4px}
+.sec-top{display:flex;align-items:flex-end;justify-content:space-between;gap:28px;margin-bottom:22px}
+.sec-index{font-size:11px;font-weight:700;letter-spacing:.16em;color:#C33E17;display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.sec-index::before{content:"";width:18px;height:1px;background:#E8552B}
+.sec-top h2{font-size:27px;letter-spacing:-.02em;line-height:1.25;margin:0;font-weight:700}
+.sec-top p{margin:8px 0 0;color:#5E626A;font-size:13px;line-height:1.7;max-width:820px}
+.sec-note{font-size:11px;color:#7A7E85;line-height:1.6;text-align:right;flex:none;max-width:260px;padding-bottom:3px}
+
+/* device frame */
+.device-col{width:calc(412px * var(--s) + 16px);flex:none}
+.device-frame{width:calc(412px * var(--s) + 16px);height:calc(915px * var(--s) + 16px);background:#17191C;border-radius:calc(46px * var(--s) + 13px);padding:8px;box-shadow:0 30px 60px -26px rgba(23,25,28,.48),inset 0 1px 0 rgba(255,255,255,.10)}
+.device-clip{width:100%;height:100%;border-radius:calc(42px * var(--s));overflow:hidden;background:#F2F2EE}
+.device-clip .phone{transform:scale(var(--s));transform-origin:top left}
+
+/* common section 1 */
+.common-grid{display:grid;grid-template-columns:auto 1fr;gap:46px;align-items:center;background:#F9F8F5;border:1px solid #DAD9D2;border-radius:28px;padding:26px 34px 26px 26px}
+.common-copy .lead{font-size:18px;line-height:1.55;font-weight:700;letter-spacing:-.01em;margin:0 0 10px}
+.common-copy .lead em{font-style:normal;color:#C33E17}
+.common-copy>p{margin:0;color:#5E626A;font-size:12.5px;line-height:1.75;max-width:650px}
+.points{margin-top:22px;display:flex;flex-direction:column;gap:14px}
+.point{display:grid;grid-template-columns:34px 1fr;gap:13px;align-items:start;padding-top:14px;border-top:1px solid #E2E1DA}
+.point:first-child{border-top:0;padding-top:0}
+.pnum{width:30px;height:30px;border-radius:10px;background:#17191C;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;letter-spacing:.02em}
+.point h4{margin:0;font-size:13.5px;font-weight:700;line-height:1.45}
+.point p{margin:4px 0 0;font-size:12px;line-height:1.7;color:#62666D}
+.chips-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:22px}
+.chipstat{font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:999px;background:#fff;border:1px solid #DDDCD5;color:#555960}
+.chipstat.hot{background:#FFF1EA;border-color:#F3D2C1;color:#C33E17}
+
+/* trio */
+.trio{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;align-items:start}
+.variant{width:calc(412px * var(--s) + 16px)}
+.vhead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.vbadge{width:30px;height:30px;border-radius:10px;background:#17191C;color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center;flex:none}
+.vhead h3{margin:0;font-size:16px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
+.vhead .vsub{font-size:11px;color:#74787F;margin-top:2px}
+.vtags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 13px;min-height:25px}
+.vtag{font-size:10.5px;font-weight:600;padding:4px 9px;border-radius:999px;background:#F2F1EC;border:1px solid #DBDAD3;color:#5E626A;white-space:nowrap}
+.vtag.hot{background:#FFF1EA;border-color:#F3D2C1;color:#C33E17}
+.vcaption{font-size:12px;line-height:1.7;color:#555960;margin:14px 2px 0}
+.vcaption b{color:#17191C;font-weight:700}
+
+/* interaction row */
+.state-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.state-pill{height:22px;padding:0 9px;border-radius:999px;background:#17191C;color:#fff;font-size:10px;font-weight:700;display:inline-flex;align-items:center;letter-spacing:.02em}
+.state-head h3{margin:0;font-size:14px;font-weight:700;letter-spacing:-.005em}
+.state-head span.sh{font-size:11px;color:#74787F;margin-left:auto}
+.state-card{background:#F9F8F5;border:1px solid #DAD9D2;border-radius:24px;padding:16px 16px 17px}
+.state-card .vcaption{margin-top:13px;padding:0 2px}
+
+/* table */
+.tablecard{background:#F9F8F5;border:1px solid #DAD9D2;border-radius:24px;overflow:hidden}
+table.compare{width:100%;border-collapse:collapse;table-layout:fixed}
+table.compare th,table.compare td{padding:14px 16px;text-align:left;vertical-align:top;border-top:1px solid #E2E1DA;font-size:12px;line-height:1.68;color:#4E5259}
+table.compare thead th{border-top:0;padding-top:17px;padding-bottom:15px;background:#F3F2ED;vertical-align:middle}
+table.compare thead th:first-child,table.compare tbody th{width:112px}
+table.compare th{font-weight:700;color:#17191C}
+table.compare tbody th{font-weight:600;color:#6B7078;font-size:11.5px;letter-spacing:.02em;background:#F6F5F0}
+table.compare .opt{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700}
+table.compare .opt i{width:22px;height:22px;border-radius:7px;background:#17191C;color:#fff;font-style:normal;font-size:10.5px;font-weight:700;display:grid;place-items:center;flex:none}
+table.compare .opt small{display:block;font-size:10.5px;font-weight:500;color:#74787F;margin-top:1px}
+table.compare td b{color:#17191C;font-weight:700}
+table.compare td.good{background:rgba(255,241,234,.45)}
+table.compare td.good b{color:#C33E17}
+
+/* recommendation */
+.reco{margin:26px 0 8px;display:grid;grid-template-columns:1.25fr .75fr;gap:18px}
+.reco-card{background:#17191C;color:#F2F2EE;border-radius:24px;padding:26px 28px;position:relative;overflow:hidden}
+.reco-card::after{content:"";position:absolute;right:-80px;bottom:-110px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(255,107,61,.24),transparent 66%)}
+.reco-kicker{font-size:10.5px;font-weight:700;letter-spacing:.16em;color:#FF9A75;margin-bottom:10px}
+.reco-card h3{margin:0 0 10px;font-size:22px;letter-spacing:-.015em;line-height:1.3}
+.reco-card p{margin:0;color:#B9BDC4;font-size:12.5px;line-height:1.8;max-width:690px;position:relative;z-index:1}
+.reco-card p b{color:#fff;font-weight:600}
+.next-card{background:#F9F8F5;border:1px solid #DAD9D2;border-radius:24px;padding:24px 24px}
+.next-card .nk{font-size:10.5px;font-weight:700;letter-spacing:.14em;color:#C33E17;margin-bottom:10px}
+.next-card h4{margin:0 0 10px;font-size:15px;font-weight:700}
+.next-card ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.next-card li{font-size:12px;line-height:1.65;color:#555960;display:grid;grid-template-columns:20px 1fr;gap:8px}
+.next-card li i{font-style:normal;width:18px;height:18px;border-radius:50%;background:#fff;border:1px solid #DDDCD5;color:#6B7078;font-size:9.5px;font-weight:700;display:grid;place-items:center;margin-top:2px}
+
+.footer{padding:26px 0 40px;color:#81858C;font-size:11px;line-height:1.7;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.footer b{color:#4B4F56;font-weight:600}
+
+/* ============================================================
+   Phone shell
+   ============================================================ */
+.phone{position:relative;width:412px;height:915px;flex:none;background:var(--bg);color:var(--text);overflow:hidden;display:flex;flex-direction:column;font-size:12px;line-height:1.35}
+.phone .ic{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.phone .flip{transform:scaleX(-1)}
+.statusbar{height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 25px 0 29px;font-size:13px;font-weight:600;letter-spacing:.01em}
+.statusbar .sicons{display:flex;align-items:center;gap:6px}
+.hdr{flex:none;height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.kicker{font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--muted);line-height:1}
+.hdr h1{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin:5px 0 0}
+.hright{display:flex;align-items:center;gap:7px}
+.conn{height:34px;padding:0 11px 0 12px;border-radius:999px;border:1px solid var(--outline);background:#fff;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--successText)}
+.conn .dot{width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px rgba(47,174,91,.13)}
+.gearbtn{width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid var(--outline);display:grid;place-items:center;color:var(--text2)}
+.gearbtn .ic{width:19px;height:19px}
+.syncbar{flex:none;height:24px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;font-size:10.5px;letter-spacing:.04em;color:#989CA3}
+.tabbar{flex:none;height:68px;background:#fff;border-top:1px solid var(--outline);display:flex;align-items:center;gap:8px;padding:8px 18px 12px;position:relative;z-index:30}
+.tabbar .tab{flex:1;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.01em}
+.tabbar .tab .ic{width:17px;height:17px;stroke-width:1.8}
+.tabbar .tab.on{background:var(--text);color:#fff;box-shadow:0 7px 16px rgba(23,25,28,.18)}
+.tabbar .tab.on .tdot{width:5px;height:5px;border-radius:50%;background:var(--accentI)}
+.homebar{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);width:104px;height:4px;border-radius:4px;background:rgba(23,25,28,.22)}
+
+/* ---------- Page 1: control ---------- */
+.p1{flex:1;min-height:0;padding:4px 20px 0;display:flex;flex-direction:column}
+.card{background:#fff;border:1px solid var(--outline);border-radius:18px}
+.batt{display:grid;grid-template-columns:repeat(3,1fr);padding:19px 0 18px}
+.bcol{padding:0 17px;border-left:1px solid var(--divider);min-width:0}
+.bcol:first-child{border-left:0}
+.blab{font-size:11.5px;color:var(--muted);line-height:1.2}
+.bval{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:34px;margin-top:5px;font-variant-numeric:tabular-nums}
+.bval.off{font-size:21px;color:var(--offline);letter-spacing:0;line-height:34px}
+.track{height:3px;border-radius:3px;background:var(--divider);margin-top:11px;position:relative;overflow:hidden}
+.track i{display:block;height:100%;border-radius:3px;background:var(--text)}
+.track.dash i{background:repeating-linear-gradient(90deg,#C9CBCF 0 4px,transparent 4px 8px)}
+.p1sec{margin-top:26px}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.sechead h2{font-size:14px;font-weight:700;letter-spacing:.005em;margin:0;line-height:1.22}
+.cur{font-size:11.5px;color:var(--muted);line-height:1.2}
+.cur b{color:var(--text);font-weight:600}
+.anc{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.tile{height:94px;border-radius:16px;background:#fff;border:1px solid var(--outline);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--text2);font-size:11.5px;font-weight:600;position:relative;letter-spacing:.01em}
+.tile .ic{width:24px;height:24px}
+.tile.on{background:var(--text);border-color:var(--text);color:#fff;box-shadow:0 8px 18px rgba(23,25,28,.20)}
+.tile.on .ic{color:#FF8A61}
+.tile.on::after{content:"";position:absolute;bottom:8px;width:14px;height:2px;border-radius:1px;background:var(--accentI)}
+.seg{display:grid;background:var(--track);border-radius:15px;padding:3px;gap:2px}
+.seg.c3{grid-template-columns:1fr 1fr 1.25fr}
+.seg.c2{grid-template-columns:1fr 1fr}
+.seg .sitem{height:44px;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:#6C7078;border-radius:12px;letter-spacing:.005em}
+.seg .sitem.on{background:#fff;color:var(--text);border:1px solid var(--outline);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.eqpills{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.eqp{height:48px;border-radius:999px;border:1px solid var(--outline);background:#fff;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:#555960}
+.eqp.on{background:var(--accentSoft);border:1.5px solid var(--accent);color:var(--accentText);font-weight:700}
+
+/* ---------- Page 2 shared ---------- */
+.p2{flex:1;min-height:0;padding:2px 20px 0;display:flex;flex-direction:column}
+.subrow{height:28px;flex:none;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted);letter-spacing:.003em}
+.subrow b{color:var(--text);font-weight:700}
+.p2-spacer{flex:1;min-height:12px}
+.note{flex:none;display:flex;gap:10px;align-items:flex-start;background:#FAFAF7;border:1px solid #E6E7E0;border-radius:16px;padding:11px 12px}
+.note .nic{width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid var(--outline);display:grid;place-items:center;color:var(--muted);flex:none}
+.note .nic .ic{width:13px;height:13px}
+.note p{margin:0;font-size:10.8px;line-height:1.6;color:var(--muted);letter-spacing:.003em}
+.note p b{color:var(--text);font-weight:600}
+.note.tipnote{padding:12px 13px;gap:10px}
+.tipnote .nic{margin-top:1px}
+.tipnote .ntitle{font-size:11px;font-weight:700;color:var(--text);line-height:1.2;margin-bottom:5px}
+.tipnote p{position:relative;padding-left:9px;font-size:10.6px;line-height:1.62}
+.tipnote p::before{content:"";position:absolute;left:0;top:6.5px;width:3.5px;height:3.5px;border-radius:50%;background:#B9BDC4}
+.tipnote p+p{margin-top:1px}
+.chips{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:11px}
+.chip{height:38px;border-radius:11px;border:1px solid var(--outline);background:#FAFAF7;color:var(--text2);font-size:10.8px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;letter-spacing:-.01em}
+.chip.on{background:var(--accentSoft);border:1.5px solid var(--accent);color:var(--accentText);font-weight:700}
+.chip.on::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+
+/* ---------- Variant A: split cards + bottom sheet ---------- */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.earcard{background:#fff;border:1px solid var(--outline);border-radius:20px;padding:14px 13px 15px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.earhead{display:flex;align-items:center;gap:9px;padding:1px 2px 0;height:36px}
+.earbadge{width:34px;height:34px;border-radius:12px;background:var(--field);border:1px solid var(--divider);display:grid;place-items:center;color:var(--text2);flex:none}
+.earbadge .ic{width:18px;height:18px}
+.earname{font-size:14px;font-weight:700;line-height:1.15}
+.earsub{font-size:8px;font-weight:700;letter-spacing:.12em;color:var(--offline);margin-top:3px;line-height:1}
+.fblock{min-width:0}
+.flabel{font-size:11px;font-weight:600;color:var(--muted);margin-bottom:6px;padding:0 1px;line-height:1.2}
+.field{height:56px;border-radius:14px;background:#FAFAF7;border:1px solid var(--outline);display:flex;align-items:center;padding:0 9px 0 12px;gap:5px;min-width:0}
+.field .fval{font-size:12.5px;font-weight:700;color:var(--text);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.005em}
+.field .chev{width:14px;height:14px;color:var(--offline);flex:none;stroke-width:2}
+.field .fcount{flex:none;height:20px;padding:0 6px;border-radius:999px;background:var(--accentSoft);color:var(--accentText);font-size:10px;font-weight:700;display:grid;place-items:center;letter-spacing:.01em}
+.field.anc{border-color:#F0D3C5;background:#FFFBF8}
+.field.anc .chev{color:var(--accentText)}
+.ancctx{margin-top:16px;background:#fff;border:1px solid var(--outline);border-radius:20px;padding:14px 14px 15px}
+.ancctx-head{display:flex;align-items:center;gap:9px}
+.ctxicon{width:32px;height:32px;border-radius:11px;background:var(--accentSoft);color:var(--accentText);display:grid;place-items:center;flex:none}
+.ctxicon .ic{width:17px;height:17px}
+.ctxtitle{font-size:12.5px;font-weight:700;line-height:1.2}
+.ctxsub{font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.2}
+.ctxcount{margin-left:auto;height:24px;padding:0 9px;border-radius:999px;background:var(--accentSoft);color:var(--accentText);font-size:10.5px;font-weight:700;display:grid;place-items:center}
+.ancctx .chips{margin-top:11px}
+
+/* A2: bottom sheet */
+.scrim{position:absolute;inset:0;background:rgba(23,25,28,.47);z-index:40}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:45;background:#fff;border-radius:28px 28px 0 0;padding:9px 20px 24px;box-shadow:0 -18px 46px rgba(23,25,28,.24)}
+.shandle{width:38px;height:4px;border-radius:4px;background:#D7D8D2;margin:0 auto 14px}
+.shead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.skicker{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--accentText);display:flex;align-items:center;gap:6px;line-height:1.2}
+.skicker::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accentI)}
+.shead h3{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:6px 0 4px;line-height:1.15}
+.shead p{margin:0;font-size:11px;color:var(--muted)}
+.sclose{width:32px;height:32px;border-radius:50%;background:var(--field);border:1px solid var(--divider);display:grid;place-items:center;color:var(--text2);flex:none;margin-top:2px}
+.sclose .ic{width:15px;height:15px;stroke-width:1.9}
+.agrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.atile{height:52px;border-radius:14px;background:#FAFAF7;border:1px solid var(--outline);display:grid;place-items:center;font-size:11.8px;font-weight:600;color:var(--text2);position:relative;white-space:nowrap;letter-spacing:-.01em}
+.atile.on{background:var(--text);border-color:var(--text);color:#fff;font-weight:700;box-shadow:0 6px 14px rgba(23,25,28,.18)}
+.atile.on::after{content:"";position:absolute;top:8px;right:8px;width:6px;height:6px;border-radius:50%;background:var(--accentI)}
+.sheetanc{margin-top:15px;background:var(--field);border:1px solid var(--divider);border-radius:16px;padding:12px 12px 13px}
+.sa-head{display:flex;align-items:center;gap:8px}
+.sa-ic{width:28px;height:28px;border-radius:10px;background:#FFE9DD;color:var(--accentText);display:grid;place-items:center;flex:none}
+.sa-ic .ic{width:15px;height:15px}
+.sa-title{font-size:12.5px;font-weight:700;line-height:1.15}
+.sa-sub{font-size:10px;color:var(--muted);margin-top:2px;line-height:1.15}
+.sa-count{margin-left:auto;height:24px;padding:0 8px;border-radius:999px;background:#fff;border:1px solid var(--outline);color:var(--accentText);font-size:10.5px;font-weight:700;display:grid;place-items:center}
+.sheetanc .chips{margin-top:10px}
+.sheetanc .chip{background:#fff;border-color:var(--outline)}
+.donebtn{margin-top:16px;height:50px;border-radius:16px;background:var(--text);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;box-shadow:0 10px 20px rgba(23,25,28,.18)}
+.donebtn .ic{width:16px;height:16px;stroke-width:2.2;color:#FF8A61}
+
+/* ---------- Variant B: split workbench + inline menu ---------- */
+.bench{margin-top:10px;background:#fff;border:1px solid var(--outline);border-radius:22px;display:grid;grid-template-columns:1fr 1fr;position:relative}
+.bench::before{content:"";position:absolute;left:50%;top:16px;bottom:16px;width:1px;background:var(--divider)}
+.bcol2{padding:14px 10px 15px 13px;min-width:0;position:relative;display:flex;flex-direction:column}
+.bcol2:last-child{padding:14px 13px 15px 10px}
+.earhero{display:flex;align-items:center;gap:9px;padding:0 2px 12px;height:58px;flex:none}
+.earart{width:46px;height:46px;border-radius:15px;background:var(--field);border:1px solid var(--divider);display:grid;place-items:center;color:var(--text2);flex:none;position:relative}
+.earart .ic{width:27px;height:27px;stroke-width:1.55}
+.earart .eardot{position:absolute;right:7px;top:7px;width:5px;height:5px;border-radius:50%;background:var(--accentI)}
+.bcol2 .earname{font-size:15px}
+.bcol2 .earsub{font-size:8px;letter-spacing:.11em}
+.bform{display:flex;flex-direction:column;gap:12px;padding-top:2px}
+.bfield{height:54px;border-radius:14px;background:#FAFAF7;border:1px solid var(--outline);display:flex;align-items:center;padding:0 9px 0 11px;gap:5px;min-width:0}
+.bfield .fval{font-size:12.3px;font-weight:700;color:var(--text);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.005em}
+.bfield .chev{width:13px;height:13px;color:var(--offline);stroke-width:2.1;flex:none}
+.bfield .fcount{flex:none;height:19px;padding:0 5px;border-radius:999px;background:var(--accentSoft);color:var(--accentText);font-size:9.5px;font-weight:700;display:grid;place-items:center}
+.bfield.active{border:1.5px solid var(--text);background:#fff;box-shadow:0 4px 12px rgba(23,25,28,.08)}
+.bfield.active .chev{color:var(--accentText)}
+.anc-inline{margin-top:7px;background:var(--field);border:1px solid var(--divider);border-radius:14px;padding:9px 9px 10px}
+.ai-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;font-weight:700;line-height:1.2;color:var(--text)}
+.ai-head span:last-child{color:var(--accentText);font-weight:700}
+.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
+.ai-chip{height:30px;border-radius:9px;border:1px solid var(--outline);background:#fff;color:var(--text2);font-size:10.3px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;letter-spacing:-.015em}
+.ai-chip.on{background:var(--accentSoft);border:1.5px solid var(--accent);color:var(--accentText);font-weight:700}
+.ai-chip.on::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--accent);flex:none}
+.bhint{margin-top:auto;background:#FAFAF7;border:1px dashed #D8D9D2;border-radius:14px;padding:10px 9px;display:flex;gap:7px;align-items:flex-start}
+.bhint .ic{width:14px;height:14px;color:var(--accentText);flex:none;margin-top:2px}
+.bhint p{margin:0;font-size:10.3px;line-height:1.55;color:var(--muted)}
+.bmenu{position:absolute;left:8px;top:151px;width:174px;background:#fff;border:1px solid #D6D7D0;border-radius:16px;box-shadow:0 16px 36px rgba(23,25,28,.22),0 2px 6px rgba(23,25,28,.06);padding:6px;z-index:12;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.bmenu .mi{height:38px;border-radius:10px;background:#FAFAF7;border:1px solid #ECEDE7;display:grid;place-items:center;font-size:10.8px;font-weight:600;color:var(--text2);position:relative;white-space:nowrap;letter-spacing:-.015em}
+.bmenu .mi.wide{grid-column:1 / span 2}
+.bmenu .mi.on{background:var(--text);border-color:var(--text);color:#fff;box-shadow:0 4px 10px rgba(23,25,28,.16)}
+.bmenu .mi.on::after{content:"";position:absolute;top:6px;right:6px;width:5px;height:5px;border-radius:50%;background:var(--accentI)}
+
+/* ---------- Variant C: overview + action keypad ---------- */
+.ov{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.ovcard{background:#fff;border:1px solid var(--outline);border-radius:18px;padding:10px 10px 11px;min-width:0}
+.ovhead{display:flex;align-items:center;gap:7px;padding:1px 2px 0;height:31px}
+.ovdot{width:24px;height:24px;border-radius:8px;background:var(--field);border:1px solid var(--divider);display:grid;place-items:center;color:var(--text2);flex:none}
+.ovdot .ic{width:14px;height:14px}
+.ovname{font-size:12.5px;font-weight:700;line-height:1.1}
+.ovside{margin-left:auto;font-size:8px;font-weight:700;letter-spacing:.1em;color:var(--offline);padding-right:2px}
+.ovitem{border-radius:13px;background:#F7F7F4;border:1.5px solid transparent;padding:8px 9px 9px;min-height:58px;margin-top:6px;display:flex;flex-direction:column;justify-content:center}
+.ovitem .gl{font-size:10.5px;font-weight:600;color:var(--muted);line-height:1.15}
+.ovitem .gv{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:4px;font-size:12.5px;font-weight:700;color:var(--text);line-height:1.2;letter-spacing:-.01em}
+.ovitem .gv>span:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ovitem .rt{display:flex;align-items:center;gap:4px;flex:none}
+.ovitem .arr{width:12px;height:12px;color:#A6A9AF;stroke-width:2.1;flex:none}
+.ovitem .mb{flex:none;height:18px;padding:0 5px;border-radius:999px;background:var(--accentSoft);color:var(--accentText);font-size:9.5px;font-weight:700;display:grid;place-items:center}
+.ovitem.active{background:var(--text);border-color:var(--text);box-shadow:0 6px 14px rgba(23,25,28,.18)}
+.ovitem.active .gl{color:#B9BDC4}
+.ovitem.active .gv{color:#fff}
+.ovitem.active .arr{display:none}
+.ovitem.active .mb{background:rgba(255,107,61,.20);color:#FFA27F}
+.ovitem.active .tdot{width:6px;height:6px;border-radius:50%;background:var(--accentI);flex:none}
+.acthead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;margin-bottom:9px}
+.actleft{display:flex;align-items:center;gap:8px;min-width:0}
+.actleft h2{font-size:14px;font-weight:700;margin:0;line-height:1.2}
+.target{height:22px;padding:0 8px;border-radius:999px;background:var(--accentSoft);border:1px solid #F5D7C9;color:var(--accentText);font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.target::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accentI);flex:none}
+.acthint{font-size:10.5px;color:var(--muted);white-space:nowrap}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.key{height:50px;border-radius:13px;background:#fff;border:1px solid var(--outline);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--text2);position:relative;white-space:nowrap;letter-spacing:-.005em}
+.key.on{background:var(--text);border-color:var(--text);color:#fff;font-weight:700;box-shadow:0 6px 14px rgba(23,25,28,.18)}
+.key.on::after{content:"";position:absolute;top:8px;right:8px;width:5px;height:5px;border-radius:50%;background:var(--accentI)}
+.ancstrip{margin-top:11px;border-radius:18px;padding:11px 12px 12px;background:#FFF8F4;border:1px solid #F1D8CB}
+.as-head{display:flex;align-items:center;gap:8px}
+.as-ic{width:28px;height:28px;border-radius:10px;background:#FFE9DD;color:var(--accentText);display:grid;place-items:center;flex:none}
+.as-ic .ic{width:15px;height:15px}
+.as-title{font-size:12px;font-weight:700;line-height:1.15}
+.as-sub{font-size:10px;color:#7A6B63;margin-top:2px;line-height:1.15}
+.as-count{margin-left:auto;font-size:10.5px;font-weight:700;color:var(--accentText);background:#FFE9DD;height:24px;padding:0 8px;border-radius:999px;display:grid;place-items:center}
+.ancstrip .chips{margin-top:10px}
+.ancstrip .chip{background:#fff;border-color:#EDE3DC;color:#5B514C}
+.ancstrip .chip.on{background:var(--accentSoft);border-color:var(--accent);color:var(--accentText)}
+.anchint{margin-top:11px;border-radius:18px;padding:12px;background:#FAFAF7;border:1px dashed #D8D9D2;display:flex;align-items:center;gap:10px;min-height:95px}
+.anchint .as-ic{background:#fff;border:1px solid var(--outline);color:var(--muted)}
+.anchint h4{margin:0;font-size:11.5px;font-weight:700;color:var(--text2)}
+.anchint p{margin:4px 0 0;font-size:10.5px;line-height:1.55;color:var(--muted)}
+
+/* ============================================================
+   Responsive scale
+   ============================================================ */
+@media (max-width:1230px){:root{--s:.80}}
+@media (max-width:1140px){:root{--s:.74}.wrap{padding:0 22px}.common-grid{gap:28px;padding-right:24px}}
+@media (max-width:1040px){:root{--s:.66}.wrap{padding:0 18px}.reco{grid-template-columns:1fr}.sec-note{display:none}}
+@media (max-width:940px){:root{--s:.58}.wrap{padding:0 16px}}
+@media (max-width:860px){
+  :root{--s:.80}
+  .trio{grid-template-columns:1fr;justify-items:center;gap:34px}
+  .common-grid{grid-template-columns:1fr;justify-items:center}
+  table.compare{min-width:820px}
+  .tablecard{overflow-x:auto}
+  .state-card .device-col{display:block;margin:0 auto}
+  .section>.wrap>.trio>.variant{max-width:100%}
+}
+@media (max-width:520px){:root{--s:.70}.hero h1{font-size:32px}}
+
+/* ============================================================
+   Review layout (optimized for the in-app preview pane, ~888px)
+   ============================================================ */
+:root{--s:.82}
+.wrap{max-width:1120px;padding:0 28px}
+.hero{padding:40px 0 34px}
+.hero h1{font-size:40px}
+.quicknav{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px;position:relative;z-index:1}
+.quicknav a{font-size:11.5px;font-weight:600;color:#DDE0E3;text-decoration:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);transition:background .15s ease}
+.quicknav a:hover{background:rgba(255,255,255,.1)}
+.section{padding:34px 0 4px}
+.sec-top{margin-bottom:18px}
+.sec-top h2{font-size:25px}
+.p1-reveal{}
+
+/* common section */
+.common-grid{grid-template-columns:auto 1fr;gap:30px;padding:22px 26px 22px 22px;align-items:center}
+.common-copy .lead{font-size:18px}
+.chips-row{margin-top:18px}
+.points{margin-top:18px;gap:12px}
+.point{padding-top:12px}
+
+/* sticky variant tabs */
+.vzone .section{padding-top:24px}
+.vtabs-wrap{position:sticky;top:0;z-index:60;background:rgba(233,232,226,.93);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:10px 0 12px;margin:0 0 2px}
+.vtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#F9F8F5;border:1px solid #DAD9D2;border-radius:20px;padding:5px;box-shadow:0 10px 26px -18px rgba(23,25,28,.35)}
+.vtab{height:56px;border:0;border-radius:15px;background:transparent;display:flex;align-items:center;gap:10px;padding:0 13px;cursor:pointer;text-align:left;font-family:inherit;color:#4B4F56;min-width:0;transition:background .15s ease,color .15s ease}
+.vtab .vb{width:28px;height:28px;border-radius:9px;background:#E9E8E1;color:#4B4F56;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
+.vtab .vtt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1}
+.vtab .vt1{display:block;max-width:100%;font-size:12.5px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtab .vt2{display:block;max-width:100%;font-size:10px;color:#74787F;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtab[aria-selected="true"]{background:#17191C;color:#fff;box-shadow:0 8px 18px rgba(23,25,28,.22)}
+.vtab[aria-selected="true"] .vb{background:#FF6B3D;color:#17191C}
+.vtab[aria-selected="true"] .vt2{color:#B9BDC4}
+[hidden]{display:none!important}
+
+/* variants become readable rows */
+.trio{display:flex;flex-direction:column;gap:30px;align-items:stretch}
+.variant{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:28px;align-items:start}
+.vhead{grid-column:1 / -1;grid-row:1;margin-bottom:8px}
+.vtags{grid-column:1 / -1;grid-row:2;margin:8px 0 16px}
+.variant>.device-col{grid-column:1;grid-row:3 / span 4}
+.variant>.vcopy,.variant>.vcaption{grid-column:2;grid-row:3;margin:0}
+.vcopy{background:#F9F8F5;border:1px solid #DAD9D2;border-radius:24px;padding:22px 24px 22px;align-self:stretch}
+.vcopy .vck{font-size:10.5px;font-weight:700;letter-spacing:.14em;color:#C33E17;margin-bottom:9px}
+.vcopy h4{margin:0 0 8px;font-size:19px;font-weight:700;letter-spacing:-.015em;line-height:1.4}
+.vcopy>p{margin:0;font-size:12.5px;line-height:1.8;color:#555960}
+.vcopy .vlist{margin-top:15px;display:flex;flex-direction:column}
+.vcopy .vrow{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid #E2E1DA;font-size:12px;line-height:1.68;color:#555960}
+.vcopy .vrow b{color:#17191C;font-weight:700}
+.vcopy .vrow .k{font-size:11px;font-weight:600;color:#7A7E85;letter-spacing:.02em;padding-top:2px}
+.vcopy .verdict{margin-top:14px;padding-top:13px;border-top:1px dashed #D4D3CC;font-size:11.5px;line-height:1.7;color:#6B7078}
+.vcopy .verdict b{color:#C33E17;font-weight:700}
+
+/* state cards become rows too */
+.state-item{display:block;width:100%}
+.state-head{display:none}
+.state-card{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:28px;align-items:center;background:#F9F8F5;border:1px solid #DAD9D2;border-radius:24px;padding:20px 24px 20px 20px}
+.state-card>.device-col{grid-column:1;grid-row:1}
+.state-card>.vcaption{grid-column:2;grid-row:1;margin:0;padding:0;font-size:13px;line-height:1.85;color:#555960}
+.state-card>.vcaption b{display:block;font-size:18px;letter-spacing:-.01em;color:#17191C;margin-bottom:8px;line-height:1.4}
+.state-card>.vcopy{grid-column:2;grid-row:1;margin:0;align-self:center;background:transparent;border:0;border-radius:0;padding:6px 4px}
+
+/* rules row */
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.rule{background:#F9F8F5;border:1px solid #DAD9D2;border-radius:18px;padding:15px 16px 16px}
+.rule .rk{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:.06em;color:#C33E17;margin-bottom:7px}
+.rule .rk i{width:18px;height:18px;border-radius:6px;background:#FFF1EA;border:1px solid #F3D2C1;display:grid;place-items:center;font-style:normal;font-size:9.5px;font-weight:700;color:#C33E17;flex:none}
+.rule h5{margin:0 0 5px;font-size:13px;font-weight:700;color:#17191C;line-height:1.4}
+.rule p{margin:0;font-size:11.5px;line-height:1.7;color:#62666D}
+.rule p b{color:#17191C;font-weight:600}
+
+/* compare */
+table.compare{min-width:780px}
+table.compare th,table.compare td{padding:12px 14px}
+table.compare thead th:first-child,table.compare tbody th{width:96px}
+.reco{grid-template-columns:minmax(0,1fr) 310px;gap:16px;margin-top:20px}
+.reco-card{padding:24px 26px}
+.reco-card h3{font-size:21px}
+.next-card{padding:22px}
+
+@media (max-width:1120px){ .wrap{padding:0 24px} }
+@media (max-width:960px){ .wrap{padding:0 20px} .vtab{padding:0 10px;gap:8px} }
+@media (max-width:880px){
+  :root{--s:.80}
+  .variant,.state-card{grid-template-columns:minmax(0,1fr);justify-items:center}
+  .variant>.device-col,.state-card>.device-col{grid-column:1;grid-row:auto;margin:0 auto}
+  .variant>.vcopy,.variant>.vcaption{grid-column:1;grid-row:auto;margin-top:16px;width:100%}
+  .state-card>.vcaption,.state-card>.vcopy{grid-column:1;grid-row:auto;margin-top:16px;width:100%}
+  .common-grid{grid-template-columns:minmax(0,1fr);gap:22px;padding:18px}
+  .reco{grid-template-columns:1fr}
+  .rules{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .vtabs{gap:5px;padding:4px;border-radius:17px}
+  .vtab{height:50px;padding:0 8px;gap:6px;border-radius:13px}
+  .vtab .vb{width:22px;height:22px;font-size:11px;border-radius:7px}
+  .vtab .vt1{font-size:11px}.vtab .vt2{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- icon symbols -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 0 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+  <symbol id="i-touch" viewBox="0 0 24 24"><path d="M9 11.5V6.5a1.8 1.8 0 0 1 3.6 0V10"/><path d="M12.6 10.2V9a1.8 1.8 0 0 1 3.6 0v1.7"/><path d="M16.2 11.4V10.8a1.8 1.8 0 0 1 3.6 0V15a6 6 0 0 1-6 6h-1.3a5 5 0 0 1-3.9-1.9L5 14.6a1.7 1.7 0 0 1 2.5-2.3L9 13.6"/></symbol>
+  <symbol id="i-earbud" viewBox="0 0 24 24"><path d="M9.2 4.2c-2.6 0-4.5 2-4.5 4.6 0 2.3 1.5 4 3.8 4.4l.7.1v5.1c0 1.1.8 1.8 1.8 1.8s1.8-.7 1.8-1.8v-8.6c0-3.4-1.3-5.6-3.6-5.6Z"/><circle cx="8.8" cy="8.8" r="1.9"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".7" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></symbol>
+  <symbol id="i-anc-deep" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-anc-comfort" viewBox="0 0 24 24"><path d="M4.5 10.5v3M8.2 7.5v9M12 5v14M15.8 8.2v7.6M19.5 10.5v3"/></symbol>
+  <symbol id="i-anc-wind" viewBox="0 0 24 24"><path d="M3 8.5h10.2a2.6 2.6 0 1 0-2.6-2.6"/><path d="M3 12.5h15a2.6 2.6 0 1 1-2.6 2.6"/><path d="M3 16.5h7.2a2.2 2.2 0 1 1-2.2 2.2"/></symbol>
+  <symbol id="i-anc-ambient" viewBox="0 0 24 24"><path d="M4 10v4h3l4 3.5v-11L7 10H4z"/><path d="M14.3 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M17.1 6.6a8 8 0 0 1 0 10.8"/></symbol>
+  <symbol id="i-anc-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.3"/><path d="M6.4 6.4l11.2 11.2"/></symbol>
+</svg>
+
+<!-- ============================================================ HERO -->
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">EDIFIER LITE · UI EXPLORATION · 2026.12</div>
+    <h1>两页化 · 触控设置重设计</h1>
+    <p>第一页只留高频控制（电量 / 降噪 / 场景 / 音效 / LDAC），把 6 组触控手势挪到第二页；第二页用左右耳双栏 + 动作选择器，替代原来一眼望不到头的九行单选列表。下面 3 个方向，交互与信息密度各不相同。</p>
+    <div class="meta">
+      <span><b>3</b> 个方案</span>
+      <span>基准视口 <b>412 × 915</b></span>
+      <span>延续 C1：暖白底 / 白卡 / 墨黑选中 / 信号橙</span>
+      <span>仅设计稿 · 未改应用代码</span>
+    </div>
+    <nav class="quicknav">
+      <a href="#common">01 首页改造</a>
+      <a href="#variants">02 三版方案（可切换）</a>
+      <a href="#states">03 点按状态</a>
+      <a href="#compare">04 取舍对照</a>
+      <a href="#reco">05 建议</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ============================================================ 01 COMMON -->
+<section class="section" id="common">
+  <div class="wrap">
+    <div class="sec-top">
+      <div>
+        <div class="sec-index">01 · 三个方案共用</div>
+        <h2>先把第一页瘦身，再把「触控」变成第二页</h2>
+        <p>底部两个平级 Tab：「控制」与「触控」。齿轮仍然进入原来的连接与设备设置页。首页移除触控摘要卡后，剩下 5 个功能区完整落在一屏内，不需要再滚动找触控。</p>
+      </div>
+      <div class="sec-note">左图：改造后的第一页。<br>三个方案只在第二页和交互层不同。</div>
+    </div>
+
+    <div class="common-grid">
+      <div class="device-col">
+        <div class="device-frame"><div class="device-clip">
+          <!-- ================= PAGE 1 ================= -->
+          <div class="phone" id="page1">
+            <div class="statusbar"><span>17:00</span><span class="sicons">
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.6" height="4" rx=".6"/><rect x="4.2" y="6" width="2.6" height="6" rx=".6"/><rect x="8.4" y="3.5" width="2.6" height="8.5" rx=".6"/><rect x="12.6" y=".5" width="2.6" height="11.5" rx=".6"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 4.2a10 10 0 0 1 13.6 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".7" y=".7" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>
+            </span></div>
+
+            <div class="hdr">
+              <div><div class="kicker">EDIFIER LITE</div><h1>Lolli Pro 3i</h1></div>
+              <div class="hright"><div class="conn"><span class="dot"></span>已连接</div><div class="gearbtn"><svg class="ic"><use href="#i-gear"/></svg></div></div>
+            </div>
+
+            <main class="p1">
+              <div class="card batt">
+                <div class="bcol"><div class="blab">左耳</div><div class="bval">73%</div><div class="track"><i style="width:73%"></i></div></div>
+                <div class="bcol"><div class="blab">右耳</div><div class="bval">66%</div><div class="track"><i style="width:66%"></i></div></div>
+                <div class="bcol"><div class="blab">充电盒</div><div class="bval off">离线</div><div class="track dash"><i></i></div></div>
+              </div>
+
+              <section class="p1sec">
+                <div class="sechead"><h2>降噪</h2><span class="cur">当前 <b>深度降噪</b></span></div>
+                <div class="anc">
+                  <div class="tile on"><svg class="ic"><use href="#i-anc-deep"/></svg><span>深度降噪</span></div>
+                  <div class="tile"><svg class="ic"><use href="#i-anc-comfort"/></svg><span>舒适降噪</span></div>
+                  <div class="tile"><svg class="ic"><use href="#i-anc-wind"/></svg><span>防风噪</span></div>
+                  <div class="tile"><svg class="ic"><use href="#i-anc-ambient"/></svg><span>环境声</span></div>
+                  <div class="tile"><svg class="ic"><use href="#i-anc-off"/></svg><span>降噪关</span></div>
+                </div>
+              </section>
+
+              <section class="p1sec">
+                <div class="sechead"><h2>场景模式</h2><span class="cur">当前 <b>音乐</b></span></div>
+                <div class="seg c3"><div class="sitem on">音乐</div><div class="sitem">游戏</div><div class="sitem">空间音效</div></div>
+              </section>
+
+              <section class="p1sec">
+                <div class="sechead"><h2>音效</h2><span class="cur">当前 <b>经典</b></span></div>
+                <div class="eqpills"><div class="eqp on">经典</div><div class="eqp">低音增强</div><div class="eqp">清晰人声</div><div class="eqp">高音增强</div></div>
+              </section>
+
+              <section class="p1sec">
+                <div class="sechead"><h2>LDAC 高清解码</h2><span class="cur">当前 <b>关闭</b></span></div>
+                <div class="seg c3"><div class="sitem on">关闭</div><div class="sitem">44.1/48kHz</div><div class="sitem">96kHz</div></div>
+              </section>
+            </main>
+
+            <div class="syncbar"><span>已同步 17:00</span></div>
+            <nav class="tabbar">
+              <div class="tab on"><svg class="ic"><use href="#i-sliders"/></svg><span>控制</span><span class="tdot"></span></div>
+              <div class="tab"><svg class="ic"><use href="#i-touch"/></svg><span>触控</span></div>
+              <i class="homebar"></i>
+            </nav>
+          </div>
+        </div></div>
+      </div>
+
+      <div class="common-copy">
+        <p class="lead">首页不再「什么都想放」，<em>两页各司其职</em>。</p>
+        <p>触控有 2 只耳朵 × 3 种手势 × 9 个动作，还有降噪循环子项，它本质上是一张配置表，而不是首页摘要。把它升为独立页后，首页和触控页都能真正一屏放下。</p>
+        <div class="points">
+          <div class="point">
+            <div class="pnum">01</div>
+            <div><h4>首页只保留 5 个高频区</h4><p>电量、降噪、场景模式、音效、LDAC。去掉底部触控摘要卡后不再「差一截」，也不需要为了看全内容上下滚动。</p></div>
+          </div>
+          <div class="point">
+            <div class="pnum">02</div>
+            <div><h4>底部双 Tab，而不是再加一层返回</h4><p>「控制」与「触控」是平级两页，随时一步切换；触控改完回到控制页只需再点一下 Tab。齿轮仍管刷新、断开和双设备。</p></div>
+          </div>
+          <div class="point">
+            <div class="pnum">03</div>
+            <div><h4>视觉语言完全沿用 C1</h4><p>暖白底 #F2F2EE、白卡细描边、墨黑选中、信号橙 #FF6B3D 强调；沿用现有自绘图标和 Material3，不引入新依赖。</p></div>
+          </div>
+        </div>
+        <div class="chips-row">
+          <span class="chipstat hot">首页：5 区完整可见</span>
+          <span class="chipstat">触控：平级 Tab，不再藏在首页底部</span>
+          <span class="chipstat">原有设置页入口不变</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="vzone" id="variants">
+<!-- ============================================================ 02 THREE DIRECTIONS -->
+<section class="section" id="directions">
+  <div class="wrap">
+    <div class="vtabs-wrap">
+      <div class="vtabs" role="tablist" aria-label="切换三个设计方案">
+        <button class="vtab" type="button" role="tab" data-tab="a" aria-selected="true"><span class="vb">A</span><span class="vtt"><span class="vt1">双栏卡片 + 底部抽屉</span><span class="vt2">最稳妥 · 单手好点</span></span></button>
+        <button class="vtab" type="button" role="tab" data-tab="b" aria-selected="false"><span class="vb">B</span><span class="vtt"><span class="vt1">对开工作台 + 原地菜单</span><span class="vt2">最紧凑 · 就地编辑</span></span></button>
+        <button class="vtab" type="button" role="tab" data-tab="c" aria-selected="false"><span class="vb">C</span><span class="vtt"><span class="vt1">双耳总览 + 动作键盘</span><span class="vt2">零弹层 · 一屏全显</span></span></button>
+      </div>
+    </div>
+    <div class="sec-top">
+      <div>
+        <div class="sec-index">02 · 第二页的三种方向</div>
+        <h2>都是「左右耳分栏」，区别在动作怎么选、降噪子项放哪</h2>
+        <p>用上方的 A / B / C 切换查看。三个方案使用同一组示例数据：左耳轻触 2 下 = 降噪模式（3/5：深度降噪、舒适降噪、降噪关）；右耳长按 = 场景模式；其余为播放/暂停、下一曲、唤醒手机语音助手。这样可以直接比较布局密度。</p>
+      </div>
+      <div class="sec-note">三版均以 412px 宽为基准。<br>实际实现时小屏 / 大字体可纵向滚动兜底。</div>
+    </div>
+
+    <div class="trio">
+      <!-- ===================== A1 ===================== -->
+      <div class="variant" data-v="a">
+        <div class="vhead"><div class="vbadge">A</div><div><h3>双栏卡片 + 底部抽屉</h3><div class="vsub">最稳妥 · 单手好点 · 层级最清晰</div></div></div>
+        <div class="vtags"><span class="vtag hot">推荐首选</span><span class="vtag">大触控目标</span><span class="vtag">成熟移动端模式</span></div>
+        <div class="device-col">
+          <div class="device-frame"><div class="device-clip">
+            <div class="phone" id="a1">
+              <div class="statusbar"><span>17:00</span><span class="sicons">
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.6" height="4" rx=".6"/><rect x="4.2" y="6" width="2.6" height="6" rx=".6"/><rect x="8.4" y="3.5" width="2.6" height="8.5" rx=".6"/><rect x="12.6" y=".5" width="2.6" height="11.5" rx=".6"/></svg>
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 4.2a10 10 0 0 1 13.6 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+                <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".7" y=".7" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>
+              </span></div>
+              <div class="hdr">
+                <div><div class="kicker">EDIFIER LITE</div><h1>触控设置</h1></div>
+                <div class="hright"><div class="conn"><span class="dot"></span>已连接</div><div class="gearbtn"><svg class="ic"><use href="#i-gear"/></svg></div></div>
+              </div>
+              <main class="p2">
+                <div class="subrow"><span>左右耳独立设置 · <b>点按动作即可更换</b></span></div>
+                <div class="split">
+                  <div class="earcard">
+                    <div class="earhead"><div class="earbadge"><svg class="ic"><use href="#i-earbud"/></svg></div><div><div class="earname">左耳</div><div class="earsub">LEFT</div></div></div>
+                    <div class="fblock"><div class="flabel">轻触 2 下</div><div class="field anc"><span class="fval">降噪模式</span><span class="fcount">3/5</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                    <div class="fblock"><div class="flabel">轻触 3 下</div><div class="field"><span class="fval">播放/暂停</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                    <div class="fblock"><div class="flabel">长按</div><div class="field"><span class="fval">下一曲</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                  </div>
+                  <div class="earcard">
+                    <div class="earhead"><div class="earbadge"><svg class="ic flip"><use href="#i-earbud"/></svg></div><div><div class="earname">右耳</div><div class="earsub">RIGHT</div></div></div>
+                    <div class="fblock"><div class="flabel">轻触 2 下</div><div class="field"><span class="fval">播放/暂停</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                    <div class="fblock"><div class="flabel">轻触 3 下</div><div class="field"><span class="fval">唤醒手机语音助手</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                    <div class="fblock"><div class="flabel">长按</div><div class="field"><span class="fval">场景模式</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                  </div>
+                </div>
+
+                <div class="ancctx">
+                  <div class="ancctx-head">
+                    <div class="ctxicon"><svg class="ic"><use href="#i-loop"/></svg></div>
+                    <div><div class="ctxtitle">降噪循环</div><div class="ctxsub">左耳 · 轻触 2 下 · 长按时循环</div></div>
+                    <div class="ctxcount">已选 3/5</div>
+                  </div>
+                  <div class="chips">
+                    <div class="chip on">深度降噪</div><div class="chip on">舒适降噪</div><div class="chip">防风噪</div><div class="chip">环境声</div><div class="chip on">降噪关</div>
+                  </div>
+                </div>
+
+                <div class="note tipnote">
+                  <div class="nic"><svg class="ic"><use href="#i-info"/></svg></div>
+                  <div>
+                    <div class="ntitle">触控小贴士</div>
+                    <p>点按任一动作字段即可更换，选中后立即写入耳机。</p>
+                    <p>降噪循环可自由勾选 1~5 项，取消最后一项会被拦截。</p>
+                    <p>修改以耳机回读为准，<b>失败或超时保留原值</b>。</p>
+                  </div>
+                </div>
+                <div class="p2-spacer"></div>
+              </main>
+              <div class="syncbar"><span>已同步 17:00</span></div>
+              <nav class="tabbar">
+                <div class="tab"><svg class="ic"><use href="#i-sliders"/></svg><span>控制</span></div>
+                <div class="tab on"><svg class="ic"><use href="#i-touch"/></svg><span>触控</span><span class="tdot"></span></div>
+                <i class="homebar"></i>
+              </nav>
+            </div>
+          </div></div>
+        </div>
+        <div class="vcopy">
+          <div class="vck">方案 A · 第二页</div>
+          <h4>左右耳两张卡，点「动作」开抽屉</h4>
+          <p>第二页只呈现「当前配置」：左右耳各一张白卡，3 个手势 × 当前动作一目了然。想要修改时，点任一动作字段，底部抽屉从拇指区滑出。</p>
+          <div class="vlist">
+            <div class="vrow"><span class="k">操作路径</span><span>点当前动作 → 抽屉里选动作（3×3 九宫格）→ 点「完成」或点空白处收起；<b>共 2 步核心操作</b>。</span></div>
+            <div class="vrow"><span class="k">降噪子项</span><span>抽屉内「降噪循环」与页内上下文卡都能改，<b>共用同一份状态</b>；页内卡片平时就能直接勾选。</span></div>
+            <div class="vrow"><span class="k">优点</span><span>最清爽、层级最清楚；<b>字段 56dp、抽屉 52dp 大按钮</b>，降噪 chips 视觉 38dp 但热区仍扩到 48dp；单手好点，也最接近常见音乐 App 的设置手感。</span></div>
+            <div class="vrow"><span class="k">取舍</span><span>多一层抽屉；页内「降噪循环」卡与抽屉里的子项要同步（共用状态即可解决）。</span></div>
+          </div>
+          <div class="verdict"><b>推荐首选：</b>如果你想要「打开第二页就知道现在怎么设的，改起来不费劲」，A 最稳。</div>
+        </div>
+      </div>
+
+      <!-- ===================== B1 ===================== -->
+      <div class="variant" data-v="b" hidden>
+        <div class="vhead"><div class="vbadge">B</div><div><h3>对开工作台 + 原地菜单</h3><div class="vsub">最紧凑 · 就地编辑 · 像硬件调节台</div></div></div>
+        <div class="vtags"><span class="vtag">左右对称</span><span class="vtag">无整页跳转</span><span class="vtag">字段即入口</span></div>
+        <div class="device-col">
+          <div class="device-frame"><div class="device-clip">
+            <div class="phone" id="b1">
+              <div class="statusbar"><span>17:00</span><span class="sicons">
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.6" height="4" rx=".6"/><rect x="4.2" y="6" width="2.6" height="6" rx=".6"/><rect x="8.4" y="3.5" width="2.6" height="8.5" rx=".6"/><rect x="12.6" y=".5" width="2.6" height="11.5" rx=".6"/></svg>
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 4.2a10 10 0 0 1 13.6 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+                <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".7" y=".7" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>
+              </span></div>
+              <div class="hdr">
+                <div><div class="kicker">EDIFIER LITE</div><h1>触控设置</h1></div>
+                <div class="hright"><div class="conn"><span class="dot"></span>已连接</div><div class="gearbtn"><svg class="ic"><use href="#i-gear"/></svg></div></div>
+              </div>
+              <main class="p2">
+                <div class="subrow"><span>左右耳独立 · <b>点按字段，原地选择动作</b></span></div>
+                <div class="bench">
+                  <div class="bcol2">
+                    <div class="earhero"><div class="earart"><svg class="ic"><use href="#i-earbud"/></svg><i class="eardot"></i></div><div><div class="earname">左耳</div><div class="earsub">LEFT · 3 手势</div></div></div>
+                    <div class="bform">
+                      <div class="fblock">
+                        <div class="flabel">轻触 2 下</div>
+                        <div class="bfield active"><span class="fval">降噪模式</span><span class="fcount">3/5</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div>
+                        <div class="anc-inline">
+                          <div class="ai-head"><span>降噪循环</span><span>已选 3/5</span></div>
+                          <div class="ai-grid"><div class="ai-chip on">深度降噪</div><div class="ai-chip on">舒适降噪</div><div class="ai-chip">防风噪</div><div class="ai-chip">环境声</div><div class="ai-chip on">降噪关</div></div>
+                        </div>
+                      </div>
+                      <div class="fblock"><div class="flabel">轻触 3 下</div><div class="bfield"><span class="fval">播放/暂停</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                      <div class="fblock"><div class="flabel">长按</div><div class="bfield"><span class="fval">下一曲</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                    </div>
+                  </div>
+                  <div class="bcol2">
+                    <div class="earhero"><div class="earart"><svg class="ic flip"><use href="#i-earbud"/></svg><i class="eardot"></i></div><div><div class="earname">右耳</div><div class="earsub">RIGHT · 3 手势</div></div></div>
+                    <div class="bform">
+                      <div class="fblock"><div class="flabel">轻触 2 下</div><div class="bfield"><span class="fval">播放/暂停</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                      <div class="fblock"><div class="flabel">轻触 3 下</div><div class="bfield"><span class="fval">唤醒手机语音助手</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                      <div class="fblock"><div class="flabel">长按</div><div class="bfield"><span class="fval">场景模式</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                    </div>
+                    <div class="bhint"><svg class="ic"><use href="#i-info"/></svg><p>降噪循环会就地展开在当前字段下方；两侧互不影响，可分别组合。</p></div>
+                  </div>
+                </div>
+
+                <div class="note">
+                  <div class="nic"><svg class="ic"><use href="#i-info"/></svg></div>
+                  <p>动作选中即下发；只有「降噪模式」会展开 5 个循环档位。场景模式及其他动作直接切换。</p>
+                </div>
+                <div class="p2-spacer"></div>
+              </main>
+              <div class="syncbar"><span>已同步 17:00</span></div>
+              <nav class="tabbar">
+                <div class="tab"><svg class="ic"><use href="#i-sliders"/></svg><span>控制</span></div>
+                <div class="tab on"><svg class="ic"><use href="#i-touch"/></svg><span>触控</span><span class="tdot"></span></div>
+                <i class="homebar"></i>
+              </nav>
+            </div>
+          </div></div>
+        </div>
+        <div class="vcopy">
+          <div class="vck">方案 B · 第二页</div>
+          <h4>一张对开工作台，字段就是入口</h4>
+          <p>左右耳像一台双通道调节台：左半管左耳，右半管右耳，中间一条细线隔开。每个手势直接显示当前动作，点字段就在原地展开菜单，不离开当前页。</p>
+          <div class="vlist">
+            <div class="vrow"><span class="k">操作路径</span><span>点字段 → 原地 2 列菜单选动作，选中即收起并下发；<b>2 步</b>，没有遮罩和完成键。</span></div>
+            <div class="vrow"><span class="k">降噪子项</span><span>直接嵌在当前字段下方，左右耳各自一块、互不影响；<b>页面会随展开变高</b>。</span></div>
+            <div class="vrow"><span class="k">优点</span><span>最紧凑、最像硬件调节台；左右完全镜像，所有变化都在原地发生，不打断视线。</span></div>
+            <div class="vrow"><span class="k">取舍</span><span>174dp 窄列里放 2 列菜单与 30dp 子项，<b>小屏 / 大字体最容易挤</b>，触控热区需要额外放大。</span></div>
+          </div>
+          <div class="verdict"><b>备选：</b>适合喜欢就地编辑、能接受更紧凑界面的人；也可以只借用它的「嵌入感」。</div>
+        </div>
+      </div>
+
+      <!-- ===================== C1 ===================== -->
+      <div class="variant" data-v="c" hidden>
+        <div class="vhead"><div class="vbadge">C</div><div><h3>双耳总览 + 动作键盘</h3><div class="vsub">最像控制台 · 无弹层 · 选项全可见</div></div></div>
+        <div class="vtags"><span class="vtag hot">推荐备选</span><span class="vtag">一屏全显</span><span class="vtag">零弹层</span></div>
+        <div class="device-col">
+          <div class="device-frame"><div class="device-clip">
+            <div class="phone" id="c1">
+              <div class="statusbar"><span>17:00</span><span class="sicons">
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.6" height="4" rx=".6"/><rect x="4.2" y="6" width="2.6" height="6" rx=".6"/><rect x="8.4" y="3.5" width="2.6" height="8.5" rx=".6"/><rect x="12.6" y=".5" width="2.6" height="11.5" rx=".6"/></svg>
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 4.2a10 10 0 0 1 13.6 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+                <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".7" y=".7" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>
+              </span></div>
+              <div class="hdr">
+                <div><div class="kicker">EDIFIER LITE</div><h1>触控设置</h1></div>
+                <div class="hright"><div class="conn"><span class="dot"></span>已连接</div><div class="gearbtn"><svg class="ic"><use href="#i-gear"/></svg></div></div>
+              </div>
+              <main class="p2">
+                <div class="subrow"><span>先点一个手势作为目标，再点下方动作</span></div>
+                <div class="ov">
+                  <div class="ovcard">
+                    <div class="ovhead"><div class="ovdot"><svg class="ic"><use href="#i-earbud"/></svg></div><div class="ovname">左耳</div><div class="ovside">L</div></div>
+                    <div class="ovitem active"><div class="gl">轻触 2 下</div><div class="gv"><span>降噪模式</span><span class="rt"><span class="mb">3/5</span></span></div></div>
+                    <div class="ovitem"><div class="gl">轻触 3 下</div><div class="gv"><span>播放/暂停</span><span class="rt"><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                    <div class="ovitem"><div class="gl">长按</div><div class="gv"><span>下一曲</span><span class="rt"><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                  </div>
+                  <div class="ovcard">
+                    <div class="ovhead"><div class="ovdot"><svg class="ic flip"><use href="#i-earbud"/></svg></div><div class="ovname">右耳</div><div class="ovside">R</div></div>
+                    <div class="ovitem"><div class="gl">轻触 2 下</div><div class="gv"><span>播放/暂停</span><span class="rt"><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                    <div class="ovitem"><div class="gl">轻触 3 下</div><div class="gv"><span>唤醒手机语音助手</span><span class="rt"><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                    <div class="ovitem"><div class="gl">长按</div><div class="gv"><span>场景模式</span><span class="rt"><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                  </div>
+                </div>
+
+                <div class="acthead">
+                  <div class="actleft"><h2>动作</h2><span class="target">左耳 · 轻触 2 下</span></div>
+                  <span class="acthint">选中即下发</span>
+                </div>
+                <div class="keys">
+                  <div class="key">无功能</div><div class="key">播放/暂停</div><div class="key">上一曲</div>
+                  <div class="key">下一曲</div><div class="key">音量加</div><div class="key">音量减</div>
+                  <div class="key on">降噪模式</div><div class="key">场景模式</div><div class="key">唤醒手机语音助手</div>
+                </div>
+
+                <div class="ancstrip">
+                  <div class="as-head">
+                    <div class="as-ic"><svg class="ic"><use href="#i-loop"/></svg></div>
+                    <div><div class="as-title">降噪循环</div><div class="as-sub">左耳 · 轻触 2 下 · 长按时循环</div></div>
+                    <div class="as-count">已选 3/5</div>
+                  </div>
+                  <div class="chips">
+                    <div class="chip on">深度降噪</div><div class="chip on">舒适降噪</div><div class="chip">防风噪</div><div class="chip">环境声</div><div class="chip on">降噪关</div>
+                  </div>
+                </div>
+
+                <div class="note">
+                  <div class="nic"><svg class="ic"><use href="#i-info"/></svg></div>
+                  <p>墨黑高亮的手势项就是当前设置目标。降噪模式可自由组合 1~5 项；其他动作不显示降噪循环条。</p>
+                </div>
+                <div class="p2-spacer"></div>
+              </main>
+              <div class="syncbar"><span>已同步 17:00</span></div>
+              <nav class="tabbar">
+                <div class="tab"><svg class="ic"><use href="#i-sliders"/></svg><span>控制</span></div>
+                <div class="tab on"><svg class="ic"><use href="#i-touch"/></svg><span>触控</span><span class="tdot"></span></div>
+                <i class="homebar"></i>
+              </nav>
+            </div>
+          </div></div>
+        </div>
+        <div class="vcopy">
+          <div class="vck">方案 C · 第二页</div>
+          <h4>上面选目标，下面按动作键盘</h4>
+          <p>第二页分成上下两段：上半部是左右耳总览，同时用来选择「当前要改哪一个手势」；下半部是常驻的 3×3 动作键盘。全程没有弹层，所有选项永远在屏幕上。</p>
+          <div class="vlist">
+            <div class="vrow"><span class="k">操作路径</span><span>先点目标手势（高亮墨黑）→ 点动作键盘里的动作 → 立即下发；<b>2 步</b>，不需要关闭任何面板。</span></div>
+            <div class="vrow"><span class="k">降噪子项</span><span>底部橙色「降噪循环」条跟随当前目标；目标不是降噪模式时自动换成说明条，<b>布局不跳动</b>。</span></div>
+            <div class="vrow"><span class="k">优点</span><span>信息最全、零弹层、最像控制台；动作键盘位置固定，熟练之后操作非常快。</span></div>
+            <div class="vrow"><span class="k">取舍</span><span>依赖墨黑高亮表达「当前目标」，初次使用要先理解规则；<b>误点动作会直接改到当前目标</b>。</span></div>
+          </div>
+          <div class="verdict"><b>推荐备选：</b>想要「所有选项一直看得见、完全不要弹层」，C 是更彻底的控制台做法。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 03 INTERACTION STATES -->
+<section class="section" id="states">
+  <div class="wrap">
+    <div class="sec-top">
+      <div>
+        <div class="sec-index">03 · 点按之后发生什么</div>
+        <h2>同一个动作，三种展开方式</h2>
+        <p>这里同步显示上方当前选中方案（A / B / C）的交互状态：A 是底部抽屉，B 是原地菜单，C 是目标切换。第二页静止时都保持左右耳一眼对照，真正拉开差异的是「选动作」和「改降噪循环」的交互层。</p>
+      </div>
+      <div class="sec-note">这是交互状态示意，不是额外页面。<br>真实实现时选中后先下发，失败保留原值。</div>
+    </div>
+
+    <div class="trio">
+      <!-- ===================== A2 ===================== -->
+      <div class="state-item" data-v="a">
+        <div class="state-head"><span class="state-pill">A · 交互状态</span><h3>底部抽屉选动作</h3><span class="sh">3×3 大按钮</span></div>
+        <div class="state-card">
+          <div class="device-col">
+            <div class="device-frame"><div class="device-clip">
+              <div class="phone" id="a2">
+                <div class="statusbar"><span>17:00</span><span class="sicons">
+                  <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.6" height="4" rx=".6"/><rect x="4.2" y="6" width="2.6" height="6" rx=".6"/><rect x="8.4" y="3.5" width="2.6" height="8.5" rx=".6"/><rect x="12.6" y=".5" width="2.6" height="11.5" rx=".6"/></svg>
+                  <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 4.2a10 10 0 0 1 13.6 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+                  <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".7" y=".7" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>
+                </span></div>
+                <div class="hdr">
+                  <div><div class="kicker">EDIFIER LITE</div><h1>触控设置</h1></div>
+                  <div class="hright"><div class="conn"><span class="dot"></span>已连接</div><div class="gearbtn"><svg class="ic"><use href="#i-gear"/></svg></div></div>
+                </div>
+                <main class="p2">
+                  <div class="subrow"><span>左右耳独立设置 · <b>点按动作即可更换</b></span></div>
+                  <div class="split">
+                    <div class="earcard">
+                      <div class="earhead"><div class="earbadge"><svg class="ic"><use href="#i-earbud"/></svg></div><div><div class="earname">左耳</div><div class="earsub">LEFT</div></div></div>
+                      <div class="fblock"><div class="flabel">轻触 2 下</div><div class="field anc"><span class="fval">降噪模式</span><span class="fcount">3/5</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                      <div class="fblock"><div class="flabel">轻触 3 下</div><div class="field"><span class="fval">播放/暂停</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                      <div class="fblock"><div class="flabel">长按</div><div class="field"><span class="fval">下一曲</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                    </div>
+                    <div class="earcard">
+                      <div class="earhead"><div class="earbadge"><svg class="ic flip"><use href="#i-earbud"/></svg></div><div><div class="earname">右耳</div><div class="earsub">RIGHT</div></div></div>
+                      <div class="fblock"><div class="flabel">轻触 2 下</div><div class="field"><span class="fval">播放/暂停</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                      <div class="fblock"><div class="flabel">轻触 3 下</div><div class="field"><span class="fval">唤醒手机语音助手</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                      <div class="fblock"><div class="flabel">长按</div><div class="field"><span class="fval">场景模式</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                    </div>
+                  </div>
+                </main>
+                <div class="syncbar"><span>已同步 17:00</span></div>
+                <nav class="tabbar">
+                  <div class="tab"><svg class="ic"><use href="#i-sliders"/></svg><span>控制</span></div>
+                  <div class="tab on"><svg class="ic"><use href="#i-touch"/></svg><span>触控</span><span class="tdot"></span></div>
+                  <i class="homebar"></i>
+                </nav>
+
+                <div class="scrim"></div>
+                <div class="sheet">
+                  <div class="shandle"></div>
+                  <div class="shead">
+                    <div>
+                      <div class="skicker">左耳 · 轻触 2 下</div>
+                      <h3>选择动作</h3>
+                      <p>选中后立即下发，等待耳机回读确认</p>
+                    </div>
+                    <div class="sclose"><svg class="ic"><use href="#i-close"/></svg></div>
+                  </div>
+                  <div class="agrid">
+                    <div class="atile">无功能</div><div class="atile">播放/暂停</div><div class="atile">上一曲</div>
+                    <div class="atile">下一曲</div><div class="atile">音量加</div><div class="atile">音量减</div>
+                    <div class="atile on">降噪模式</div><div class="atile">场景模式</div><div class="atile">唤醒手机语音助手</div>
+                  </div>
+                  <div class="sheetanc">
+                    <div class="sa-head">
+                      <div class="sa-ic"><svg class="ic"><use href="#i-loop"/></svg></div>
+                      <div><div class="sa-title">降噪循环</div><div class="sa-sub">长按耳机时，在所选档位间循环</div></div>
+                      <div class="sa-count">已选 3/5</div>
+                    </div>
+                    <div class="chips">
+                      <div class="chip on">深度降噪</div><div class="chip on">舒适降噪</div><div class="chip">防风噪</div><div class="chip">环境声</div><div class="chip on">降噪关</div>
+                    </div>
+                  </div>
+                  <div class="donebtn"><svg class="ic"><use href="#i-check"/></svg>完成</div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+          <div class="vcopy">
+            <div class="vck">交互状态 · A</div>
+            <h4>点按「轻触 2 下」→ 底部抽屉</h4>
+            <p>抽屉覆盖下半屏，背景压暗，只保留一个焦点：先在 3×3 九宫格里选动作，再在同一张抽屉里调整降噪循环，最后点「完成」或点空白处收起。</p>
+            <div class="vlist">
+              <div class="vrow"><span class="k">为什么好</span><span>3×3 大按钮在拇指区，<b>9 个动作一次看全</b>；「降噪模式」选中时，5 个循环档位就在按钮下方展开。</span></div>
+              <div class="vrow"><span class="k">状态同步</span><span>抽屉里改子项，页内「降噪循环」卡同步更新；反之亦然。两处只是同一状态的两种视图。</span></div>
+              <div class="vrow"><span class="k">上下文</span><span>抽屉顶部固定写清「左耳 · 轻触 2 下」，背景仍露出左右耳两栏，不会失去「在改哪只耳、哪个手势」的感知。</span></div>
+            </div>
+            <div class="verdict"><b>手感关键词：</b>专注、稳、单手可达。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================== B2 ===================== -->
+      <div class="state-item" data-v="b" hidden>
+        <div class="state-head"><span class="state-pill">B · 交互状态</span><h3>原地菜单选动作</h3><span class="sh">2 列紧凑菜单</span></div>
+        <div class="state-card">
+          <div class="device-col">
+            <div class="device-frame"><div class="device-clip">
+              <div class="phone" id="b2">
+                <div class="statusbar"><span>17:00</span><span class="sicons">
+                  <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.6" height="4" rx=".6"/><rect x="4.2" y="6" width="2.6" height="6" rx=".6"/><rect x="8.4" y="3.5" width="2.6" height="8.5" rx=".6"/><rect x="12.6" y=".5" width="2.6" height="11.5" rx=".6"/></svg>
+                  <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 4.2a10 10 0 0 1 13.6 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+                  <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".7" y=".7" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>
+                </span></div>
+                <div class="hdr">
+                  <div><div class="kicker">EDIFIER LITE</div><h1>触控设置</h1></div>
+                  <div class="hright"><div class="conn"><span class="dot"></span>已连接</div><div class="gearbtn"><svg class="ic"><use href="#i-gear"/></svg></div></div>
+                </div>
+                <main class="p2">
+                  <div class="subrow"><span>左右耳独立 · <b>点按字段，原地选择动作</b></span></div>
+                  <div class="bench">
+                    <div class="bcol2">
+                      <div class="earhero"><div class="earart"><svg class="ic"><use href="#i-earbud"/></svg><i class="eardot"></i></div><div><div class="earname">左耳</div><div class="earsub">LEFT · 3 手势</div></div></div>
+                      <div class="bform">
+                        <div class="fblock">
+                          <div class="flabel">轻触 2 下</div>
+                          <div class="bfield active"><span class="fval">降噪模式</span><span class="fcount">3/5</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div>
+                        </div>
+                        <div class="fblock"><div class="flabel">轻触 3 下</div><div class="bfield"><span class="fval">播放/暂停</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                        <div class="fblock"><div class="flabel">长按</div><div class="bfield"><span class="fval">下一曲</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                      </div>
+                      <div class="bmenu">
+                        <div class="mi">无功能</div><div class="mi">播放/暂停</div>
+                        <div class="mi">上一曲</div><div class="mi">下一曲</div>
+                        <div class="mi">音量加</div><div class="mi">音量减</div>
+                        <div class="mi on">降噪模式</div><div class="mi">场景模式</div>
+                        <div class="mi wide">唤醒手机语音助手</div>
+                      </div>
+                    </div>
+                    <div class="bcol2">
+                      <div class="earhero"><div class="earart"><svg class="ic flip"><use href="#i-earbud"/></svg><i class="eardot"></i></div><div><div class="earname">右耳</div><div class="earsub">RIGHT · 3 手势</div></div></div>
+                      <div class="bform">
+                        <div class="fblock"><div class="flabel">轻触 2 下</div><div class="bfield"><span class="fval">播放/暂停</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                        <div class="fblock"><div class="flabel">轻触 3 下</div><div class="bfield"><span class="fval">唤醒手机语音助手</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                        <div class="fblock"><div class="flabel">长按</div><div class="bfield"><span class="fval">场景模式</span><svg class="ic chev"><use href="#i-chev-d"/></svg></div></div>
+                      </div>
+                      <div class="bhint"><svg class="ic"><use href="#i-info"/></svg><p>降噪循环会就地展开在当前字段下方；两侧互不影响，可分别组合。</p></div>
+                    </div>
+                  </div>
+                  <div class="note">
+                    <div class="nic"><svg class="ic"><use href="#i-info"/></svg></div>
+                    <p>点按字段原地展开菜单；<b>选中动作即下发并自动收起</b>。点空白处可放弃本次修改。</p>
+                  </div>
+                  <div class="p2-spacer"></div>
+                </main>
+                <div class="syncbar"><span>已同步 17:00</span></div>
+                <nav class="tabbar">
+                  <div class="tab"><svg class="ic"><use href="#i-sliders"/></svg><span>控制</span></div>
+                  <div class="tab on"><svg class="ic"><use href="#i-touch"/></svg><span>触控</span><span class="tdot"></span></div>
+                  <i class="homebar"></i>
+                </nav>
+              </div>
+            </div></div>
+          </div>
+          <div class="vcopy">
+            <div class="vck">交互状态 · B</div>
+            <h4>点按字段 → 2 列菜单贴在原地</h4>
+            <p>点「左耳 · 轻触 2 下」后，字段描黑，菜单紧贴下方弹出，不遮住右耳，也不加整页遮罩。选中的「降噪模式」墨黑高亮，其余 8 个动作在 2 列紧凑网格里一次看全。</p>
+            <div class="vlist">
+              <div class="vrow"><span class="k">为什么好</span><span>视线不离开左耳列，<b>不打断左右对照</b>；选中即收起并下发，没有「完成」这一步。</span></div>
+              <div class="vrow"><span class="k">降噪子项</span><span>菜单关闭后，若字段为「降噪模式」，子项面板就地展开在字段下方；其他动作不占位。</span></div>
+              <div class="vrow"><span class="k">注意</span><span>菜单与子项都在 174dp 窄列里，字号、留白和触控热区要非常克制；大字体下建议退化为单列或改用 A 的抽屉。</span></div>
+            </div>
+            <div class="verdict"><b>手感关键词：</b>就地、紧凑、连续。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================== C2 ===================== -->
+      <div class="state-item" data-v="c" hidden>
+        <div class="state-head"><span class="state-pill">C · 交互状态</span><h3>切换目标手势</h3><span class="sh">键盘保持不变</span></div>
+        <div class="state-card">
+          <div class="device-col">
+            <div class="device-frame"><div class="device-clip">
+              <div class="phone" id="c2">
+                <div class="statusbar"><span>17:00</span><span class="sicons">
+                  <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.6" height="4" rx=".6"/><rect x="4.2" y="6" width="2.6" height="6" rx=".6"/><rect x="8.4" y="3.5" width="2.6" height="8.5" rx=".6"/><rect x="12.6" y=".5" width="2.6" height="11.5" rx=".6"/></svg>
+                  <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 4.2a10 10 0 0 1 13.6 0"/><path d="M3.6 7a6.4 6.4 0 0 1 8.8 0"/><circle cx="8" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+                  <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".7" y=".7" width="19" height="10.6" rx="3" stroke="currentColor" stroke-width="1.3" opacity=".45"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.6" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".45"/></svg>
+                </span></div>
+                <div class="hdr">
+                  <div><div class="kicker">EDIFIER LITE</div><h1>触控设置</h1></div>
+                  <div class="hright"><div class="conn"><span class="dot"></span>已连接</div><div class="gearbtn"><svg class="ic"><use href="#i-gear"/></svg></div></div>
+                </div>
+                <main class="p2">
+                  <div class="subrow"><span>先点一个手势作为目标，再点下方动作</span></div>
+                  <div class="ov">
+                    <div class="ovcard">
+                      <div class="ovhead"><div class="ovdot"><svg class="ic"><use href="#i-earbud"/></svg></div><div class="ovname">左耳</div><div class="ovside">L</div></div>
+                      <div class="ovitem"><div class="gl">轻触 2 下</div><div class="gv"><span>降噪模式</span><span class="rt"><span class="mb">3/5</span><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                      <div class="ovitem"><div class="gl">轻触 3 下</div><div class="gv"><span>播放/暂停</span><span class="rt"><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                      <div class="ovitem"><div class="gl">长按</div><div class="gv"><span>下一曲</span><span class="rt"><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                    </div>
+                    <div class="ovcard">
+                      <div class="ovhead"><div class="ovdot"><svg class="ic flip"><use href="#i-earbud"/></svg></div><div class="ovname">右耳</div><div class="ovside">R</div></div>
+                      <div class="ovitem active"><div class="gl">轻触 2 下</div><div class="gv"><span>播放/暂停</span><span class="rt"><i class="tdot"></i></span></div></div>
+                      <div class="ovitem"><div class="gl">轻触 3 下</div><div class="gv"><span>唤醒手机语音助手</span><span class="rt"><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                      <div class="ovitem"><div class="gl">长按</div><div class="gv"><span>场景模式</span><span class="rt"><svg class="ic arr"><use href="#i-chev-r"/></svg></span></div></div>
+                    </div>
+                  </div>
+
+                  <div class="acthead">
+                    <div class="actleft"><h2>动作</h2><span class="target">右耳 · 轻触 2 下</span></div>
+                    <span class="acthint">选中即下发</span>
+                  </div>
+                  <div class="keys">
+                    <div class="key">无功能</div><div class="key on">播放/暂停</div><div class="key">上一曲</div>
+                    <div class="key">下一曲</div><div class="key">音量加</div><div class="key">音量减</div>
+                    <div class="key">降噪模式</div><div class="key">场景模式</div><div class="key">唤醒手机语音助手</div>
+                  </div>
+
+                  <div class="anchint">
+                    <div class="as-ic"><svg class="ic"><use href="#i-loop"/></svg></div>
+                    <div><h4>当前手势不是「降噪模式」</h4><p>选择降噪模式后，这里会出现 5 个降噪循环档位，可自由勾选 1~5 项。</p></div>
+                  </div>
+
+                  <div class="note">
+                    <div class="nic"><svg class="ic"><use href="#i-info"/></svg></div>
+                    <p>点选手势即可设为当前目标，再点动作键盘修改；<b>无需打开菜单或弹层</b>。降噪循环仅对「降噪模式」生效。</p>
+                  </div>
+                  <div class="p2-spacer"></div>
+                </main>
+                <div class="syncbar"><span>已同步 17:00</span></div>
+                <nav class="tabbar">
+                  <div class="tab"><svg class="ic"><use href="#i-sliders"/></svg><span>控制</span></div>
+                  <div class="tab on"><svg class="ic"><use href="#i-touch"/></svg><span>触控</span><span class="tdot"></span></div>
+                  <i class="homebar"></i>
+                </nav>
+              </div>
+            </div></div>
+          </div>
+          <div class="vcopy">
+            <div class="vck">交互状态 · C</div>
+            <h4>目标切到「右耳 · 轻触 2 下」</h4>
+            <p>点右耳卡片里的「轻触 2 下」后，墨黑高亮从左上移到右列；动作键盘的选中态同步切到「播放/暂停」。因为当前动作不是降噪模式，底部降噪循环条自动收起，换成一条说明。</p>
+            <div class="vlist">
+              <div class="vrow"><span class="k">为什么好</span><span>没有任何弹层：<b>目标、9 个动作、子项</b>永远按同一顺序待在屏幕上，不出现临时遮挡，熟练后操作路径最短。</span></div>
+              <div class="vrow"><span class="k">降噪提示</span><span>如果点「降噪模式」，底部说明条立即变回 5 个可勾选档位；再切走就变回说明，位置不变。</span></div>
+              <div class="vrow"><span class="k">注意</span><span>要保证「当前目标」足够醒目（墨黑整行 + 动作标题里的橙色胶囊）；否则用户可能点动作时改错了手势。</span></div>
+            </div>
+            <div class="verdict"><b>手感关键词：</b>全显、直接、控制台。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</div><!-- /vzone -->
+
+<!-- ============================================================ 04 COMPARE -->
+<section class="section" id="compare">
+  <div class="wrap">
+    <div class="sec-top">
+      <div>
+        <div class="sec-index">04 · 取舍对照</div>
+        <h2>没有绝对最好，只有更适合你的使用习惯</h2>
+        <p>三版都能做到「左右耳分开、9 个动作可选、降噪循环 1~5 项」。差别主要在手感、信息密度和实现成本。</p>
+      </div>
+    </div>
+
+    <div class="tablecard">
+      <table class="compare">
+        <thead>
+          <tr>
+            <th></th>
+            <th><div class="opt"><i>A</i><div>双栏卡片 + 底部抽屉<small>推荐首选 · 最稳妥</small></div></div></th>
+            <th><div class="opt"><i>B</i><div>对开工作台 + 原地菜单<small>最紧凑 · 就地编辑</small></div></div></th>
+            <th><div class="opt"><i>C</i><div>双耳总览 + 动作键盘<small>推荐备选 · 零弹层</small></div></div></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th>操作路径</th>
+            <td class="good">点当前动作 → 抽屉里选动作<br><b>2 步</b>，抽屉需要再点「完成」或点外部关闭</td>
+            <td>点字段 → 原地菜单里选动作<br><b>2 步</b>，选中即收起</td>
+            <td>先点目标手势 → 点动作键盘<br><b>2 步</b>，无需关闭任何东西</td>
+          </tr>
+          <tr>
+            <th>动作可见性</th>
+            <td>收起；打开抽屉后 <b>3×3 一次看全</b></td>
+            <td>收起；打开字段后 <b>2 列紧凑菜单</b>看全</td>
+            <td class="good">常驻；<b>3×3 动作键盘始终可见</b></td>
+          </tr>
+          <tr>
+            <th>降噪子项位置</th>
+            <td>抽屉内一块 + 页内「降噪循环」上下文卡；两处状态同步，页内可直接勾选</td>
+            <td>直接嵌在当前字段下方；左右耳各自独立展开，页面会随之变高</td>
+            <td>底部「降噪循环」条跟随当前目标；目标不是降噪时自动换成提示条</td>
+          </tr>
+          <tr>
+            <th>视觉与手感</th>
+            <td class="good"><b>最清爽、层级最分明。</b>大按钮 + 抽屉位于拇指区，单手最舒服；也最接近常见音乐 App 的设置手感。</td>
+            <td><b>最像硬件调节台。</b>左右完全镜像；但 174dp 窄列里放菜单 + 子项，视觉密度最高。</td>
+            <td><b>最像控制台。</b>信息全在屏幕上、无遮挡；但初次进入需要先理解「先点目标，再点动作」。</td>
+          </tr>
+          <tr>
+            <th>主要风险</th>
+            <td>多一层抽屉；页内 ANC 卡与抽屉里的子项要保持同一份状态（同一个数据源即可解决）。</td>
+            <td>窄列里菜单与 30dp 子项偏小，<b>小屏 / 大字体最容易挤</b>；需要更细的触控热区处理与滚动兜底。</td>
+            <td><b>「当前改的是哪一个」依赖墨黑高亮</b>；误点动作会直接改到当前目标，目标提示必须足够明显（标题里的橙色胶囊 + 行高亮）。</td>
+          </tr>
+          <tr>
+            <th>小屏 / 大字体</th>
+            <td>卡片与抽屉都可纵向滚动，结构最稳</td>
+            <td>需要滚动；ANC 展开时左列明显比右列长</td>
+            <td>整体可滚动；键盘与目标行保持固定顺序，阅读成本最低</td>
+          </tr>
+          <tr>
+            <th>实现成本</th>
+            <td><b>中。</b>Material3 已有 ModalBottomSheet；主要工作在抽屉内容与样式复用。</td>
+            <td><b>中。</b>DropdownMenu / Popup 定位与窄列布局需要调；无新依赖。</td>
+            <td><b>低。</b>纯状态切换，无弹层、无定位问题；主要改页面布局与状态高亮。</td>
+          </tr>
+          <tr>
+            <th>适合谁</th>
+            <td class="good">想要稳妥、干净、单手操作，愿意多点一次关闭抽屉。</td>
+            <td>喜欢所有操作「就地完成」，能接受更紧凑的界面。</td>
+            <td>喜欢一屏看全、不喜欢弹层，愿意适应「先选目标再点动作」。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="rules" aria-label="三版共用的边界状态规则">
+      <div class="rule">
+        <div class="rk"><i>1</i>EDGE CASE · 未设置</div>
+        <h5>不知道就不猜</h5>
+        <p>设备回读失败或 240 无响应时，字段显示灰字<b>「未设置」+ 虚线描边</b>，不预先选中任何动作，也不能靠默认值误导用户。</p>
+      </div>
+      <div class="rule">
+        <div class="rk"><i>2</i>EDGE CASE · 进行中</div>
+        <h5>等回读，再更新</h5>
+        <p>下发期间顶部显示进度条并禁用相关字段 / 菜单 / 子项；<b>只有设备回读成功才更新选中态</b>，失败或超时保留原值并走底部 Snackbar。</p>
+      </div>
+      <div class="rule">
+        <div class="rk"><i>3</i>EDGE CASE · 双耳降噪</div>
+        <h5>两只耳都设降噪模式</h5>
+        <p>方案 A 的页内「降噪循环」卡需增加耳侧 / 手势切换；方案 B 两块子项各自就地展开；方案 C 跟随当前目标，另一只耳的降噪设置保留不变。</p>
+      </div>
+    </div>
+
+    <div class="reco" id="reco">
+      <div class="reco-card">
+        <div class="reco-kicker">MY PICK · 如果只选一版</div>
+        <h3>先看方案 A；想要「一屏全显」就选方案 C。</h3>
+        <p><b>A</b> 把复杂度收进抽屉里：第二页保持清爽，左右耳一眼对照，点开抽屉后 9 个动作、降噪循环、完成键都在拇指够得到的位置，最像成熟 App 的做法。<b>C</b> 是另一种好答案——没有任何弹层，所有选项永远在屏幕上，非常适合「控制台」气质；代价是首次使用要多理解一下目标高亮。<b>B</b> 最紧凑，但窄列里塞菜单与子项最挑屏幕，建议作为次选或元素参考（比如把 A 的页内 ANC 卡换成 B 的嵌入感）。</p>
+      </div>
+      <div class="next-card">
+        <div class="nk">NEXT · 下一步</div>
+        <h4>你可以这样告诉我</h4>
+        <ol>
+          <li><i>1</i><span>直接选 <b>A / B / C</b> 其中一版，或「A 的主体 + C 的降噪条」这类混搭；</span></li>
+          <li><i>2</i><span>指出还想调整的点：字号、间距、文案、卡片圆角、底部 Tab 样式、示例数据；</span></li>
+          <li><i>3</i><span>方向确认后，我可以把讨论整理成 OpenSpec 变更（proposal / design / specs / tasks），再进入实现。</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="wrap" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap">
+    <span><b>设计稿说明：</b>本页仅为探索用视觉稿，未修改任何应用代码；所有数值与状态均为示意数据。</span>
+    <span>EDIFIER Lite · Touch redesign exploration · 2026-12-29</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.vtab'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('[data-v]'));
+  if (!tabs.length) return;
+  function select(v) {
+    tabs.forEach(function (t) {
+      t.setAttribute('aria-selected', t.getAttribute('data-tab') === v ? 'true' : 'false');
+    });
+    panels.forEach(function (p) {
+      p.hidden = p.getAttribute('data-v') !== v;
+    });
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () { select(t.getAttribute('data-tab')); });
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -64,6 +64,22 @@
 - [x] 11.1 `AndroidManifest.xml` 的 `android:label` 改为 `EDIFIER Lite`；应用内品牌文案同步：`ConsoleScreen`/`LandingScreen` 顶栏 kicker 改为 `EDIFIER LITE`，`LandingScreen`/`SettingsScreen` 页脚改为 `EDIFIER Lite · 离线可用`；更新 `AppShellUiTest` 与 `ConsoleScreensTest` 的页脚断言。验证：`gradlew :app:testDebugUnitTest`（59 项）与 `gradlew :app:connectedDebugAndroidTest`（22 项）全部通过。
 - [x] 11.2 真机安装并核对：桌面图标名称显示「EDIFIER Lite」、应用内顶栏/页脚显示新文案；截图归档 `docs/captures/c1-console-ui/22-launcher-edifier-lite.png` 与 `23-console-edifier-lite.png`，并在 `docs/verification-c1-console-ui.md` 追加应用名称验证章节。验证：截图与文档记录一致。
 
+## 12. 触控当前值回读与降噪子项（2026-12-28 追加）
+
+- [x] 12.1 真机抓帧确认协议（只读观察官方 App `BTConnect` logcat + 界面截图）：240 回包 `[group, class1, class2?]`（`02 01 00`/`04 01 00`/`09 01 00`）；降噪模式 241 顶层 `[ci, 07]` 回 3 字节 `[ci, 07, mask]`；子项写入 `[ci, 07, mask]` 黄金帧（`AA EC F1 00 03 01 07 03 95` / `... 07 11 A3` / `... 07 13 A5`）；5 项位序（深度/舒适/防风/环境/关）；官方限制「只能选择2~3项」且越界不下发；场景模式无子项（2 字节回包 `[02, 08]`）。验证：抓帧记录写入 `docs/lolli-pro-3i-commands.md` §7/§11，官方子项 UI 与限制 Toast 截图归档 `31-official-anc-sub-panel.png`/`32-official-anc-sub-limit-toast.png`；结束后将设备恢复原值（左耳轻触2下=降噪模式 mask 0x13，其余无功能）。
+- [x] 12.2 协议与模型：`TouchModels.kt` 增加 `TouchSetting`、`AncTouchOption`（bit0..4 ↔ `AncMode`）、`TouchMap.sideGestureOf/key/setAncSubFrame/ancSelected/ancSelectedCount/ancLabels/toggleAncMask/isValidAncMaskChange` 与 `ANC_SUB_MIN=2/ANC_SUB_MAX=3`；`LolliCommands` 增加 `tapSetAncSub` 与 `parseTapState`（含 `TapState`）。验证：`TouchModelsTest` 新增反查/位序/mask 解码/2~3 校验/子项黄金帧用例，`LolliCommandsTest` 新增真机回包与子项黄金帧/非法回包用例；`gradlew :app:testDebugUnitTest` 全部通过（66 项）。
+- [x] 12.3 ViewModel：`_touchValues` 改为 `Map<String, TouchSetting>`；`refreshAll` 增加 `queryTouch`（6 个 combineIndex 依次 240、1.2s 超时、失败静默跳过、聚合替换）；`connect/disconnect/Disconnected` 清空旧值；`onEvent` 处理 240/241 帧；`selectTouch` 按回包记录；新增 `toggleTouchAncSub`（2~3 本地拦截 + 241 子项写入 + 按回显更新 + 失败保持原值）。验证：编译通过；真机连接后首页触控摘要直接显示设备真实配置（左耳 轻触2下=降噪模式、轻触3下=场景模式、右耳=无功能）。
+- [x] 12.4 UI：`TouchEditScreen` 支持 `Map<String, TouchSetting>` 与 `onToggleAncSub`，当前动作=降噪模式时在选项下方展开 `AncSubPanel`（5 子项 chip、已选 n/3、48dp、Checkbox 语义、busy 禁用），说明文案更新；`ConsoleScreen` 摘要只显示动作名；`ConsoleApp` 接线 `toggleTouchAncSub`。验证：`ConsoleScreensTest` 新增/更新用例（子项面板显示 3/5 选中、切右耳隐藏、点击回调、busy 禁用不触发）共 25 项仪器测试全部通过；真机截图 `24-console-anc-sub-options.png`。
+- [x] 12.5 真机端到端验证：退出重进后重新连接，首页触控摘要与编辑页直接回显设备当前值（`30-console-summary-readback-after-restart.png`、`29-console-touch-readback-after-restart.png`）；3 项时点防风噪被拦截并提示「只能选择 2~3 项」不改变状态（`25-console-anc-sub-max-block.png`）；取消舒适降噪成功变为 2/3（`26-console-anc-sub-two-selected.png`）；2 项时点降噪关被拦截（`27-console-anc-sub-min-block.png`）；补选舒适降噪恢复 3/3（`28-console-anc-sub-restored.png`）；右耳轻触2下切换场景模式再恢复无功能成功且不显示子项。验证：`docs/verification-c1-console-ui.md` §12 记录与截图。
+- [x] 12.6 规范与文档：更新 `specs/device-console-ui/spec.md` 触控编辑页需求/场景、新增 `specs/touch-controls/spec.md`（当前值回读 + 降噪子项 5 选 2~3）、`design.md` 追加决策、`docs/lolli-pro-3i-commands.md` §7/§11、`docs/verification-c1-console-ui.md` §12、`README.md` 触控说明。验证：`openspec validate c1-console-ui --strict` 通过；文档帧样例与抓帧一致。
+
+## 13. 解除降噪子项 2~3 项限制（2026-12-28 追加，用户要求 5 项全可选）
+
+- [x] 13.1 解除本地限制：`TouchMap.ANC_SUB_MIN=1 / ANC_SUB_MAX=5`，`isValidAncMask(newMask)` 允许 1~5 项（含全选 0x1F），仅拦截取消最后一项（提示「至少选择 1 项」）；`AppViewModel.toggleTouchAncSub` 改用新校验；`TouchEditScreen` 计数文案改「已选 n/5」、说明改「降噪模式可自由选择 1~5 个档位参与触控循环；场景模式及其他动作直接切换。」。验证：`TouchModelsTest.ancToggleValidationAllowsOneToFive`（含 0x1F 全选与 `AA EC F1 00 03 01 07 1F B1` 黄金帧）、`ConsoleScreensTest.touchEdit_ancSubPanel_allFiveSelectedSupported`（已选 5/5 全选中）通过。
+- [x] 13.2 自动化：`gradlew :app:testDebugUnitTest` 66 项通过、`assembleDebug` 与 `compileDebugAndroidTestKotlin` 通过。
+- [x] 13.3 真机验证固件是否接受全选 mask=0x1F：手机 adb 连接后安装新包 → 连接 → 编辑页依次勾选「防风噪」「环境声」到 已选 5/5（下发 `AA EC F1 00 03 01 07 17 ...`、`... 1F B1`）→ 观察设备回包/是否报异常/回显是否保持 0x1F；杀进程重启重连后由 240 回读确认持久化；若固件拒绝或钳制则记录实际回显并据实调整（可能回退上限）。验证：真机截图与 `docs/verification-c1-console-ui.md` §10.4 记录。
+- [x] 13.4 真机验证通过后：更新 `docs/lolli-pro-3i-commands.md` §11、`design.md`、验证文档 §10.4 与 `ConsoleScreensTest` 计数，重跑 `connectedDebugAndroidTest`。验证：文档与测试记录一致、`openspec validate --strict` 通过。
+
 ## Workflow follow-up
 
 - 评审与真机回归通过后运行 `openspec archive c1-console-ui` 归档本变更并同步 `device-console-ui` 主规范。

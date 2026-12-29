@@ -158,6 +158,35 @@ object LolliCommands {
             byteArrayOf((combineIndex and 0xFF).toByte(), (childValue and 0xFF).toByte()),
         )
 
+    /**
+     * 降噪模式子项写入：241 payload = [combineIndex, 0x07, mask]（官方 8.5.7 实测：
+     * 取消降噪关 `AA EC F1 00 03 01 07 03 95`、勾选降噪关 `AA EC F1 00 03 01 07 13 A5`）。
+     */
+    fun tapSetAncSub(combineIndex: Int, mask: Int): ByteArray =
+        FrameCodec.buildRequest(
+            ProtocolConstants.CMD_TAP_SET,
+            byteArrayOf((combineIndex and 0xFF).toByte(), 0x07, (mask and 0xFF).toByte()),
+        )
+
+    /** 240/241 回包解析结果：group=combineIndex，action=顶层动作，subMask=多选子项位图（仅降噪模式）。 */
+    data class TapState(val groupIndex: Int, val action: TouchAction, val subMask: Int?)
+
+    /**
+     * 解析 240/241 回包 payload = [group, class1, class2?]（官方 `ControlSettingViewModel.updateGroupSelected`）：
+     * - group = combineIndex（01/02/03/04/08/09）
+     * - class1 = 顶层动作值（01..09）
+     * - class2 = 多选子项位图；仅降噪模式（07）存在，如 `01 07 13` 表示已选深度降噪+舒适降噪+降噪关
+     * 241 顶层普通动作回包可为 2 字节 `[group, class1]`（无 class2）。
+     */
+    fun parseTapState(payload: ByteArray): LolliResult<TapState> {
+        if (payload.size < 2) return LolliResult.Err("触控回包长度不足: ${payload.size}")
+        val group = payload[0].toInt() and 0xFF
+        val actionValue = payload[1].toInt() and 0xFF
+        val action = TouchAction.fromValue(actionValue) ?: return LolliResult.Err("未知触控动作值: $actionValue")
+        val subMask = if (action == TouchAction.ANC_MODE && payload.size >= 3) payload[2].toInt() and 0xFF else null
+        return LolliResult.Ok(TapState(group, action, subMask))
+    }
+
     /** 124 双设备查询回包：2 字节为 [index, value]（value==1 支持）；1 字节为 [value]（value∈{2,4} 支持）。 */
     fun isOneToTwoSupported(payload: ByteArray): Boolean = when (payload.size) {
         2 -> (payload[1].toInt() and 0xFF) == 1

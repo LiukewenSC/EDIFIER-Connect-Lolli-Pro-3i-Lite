@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.kewen.pureheadphone.protocol.AncMode
+import com.kewen.pureheadphone.protocol.AncTouchOption
 import com.kewen.pureheadphone.protocol.DeviceSnapshot
 import com.kewen.pureheadphone.protocol.DeviceSnapshotReducer
 import com.kewen.pureheadphone.protocol.DeviceState
@@ -19,6 +20,7 @@ import com.kewen.pureheadphone.protocol.EqPreset
 import com.kewen.pureheadphone.protocol.TouchAction
 import com.kewen.pureheadphone.protocol.TouchGesture
 import com.kewen.pureheadphone.protocol.TouchMap
+import com.kewen.pureheadphone.protocol.TouchSetting
 import com.kewen.pureheadphone.protocol.Frame
 import com.kewen.pureheadphone.protocol.LdacOption
 import com.kewen.pureheadphone.protocol.LolliCommands
@@ -79,8 +81,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val multipointSupported: StateFlow<Boolean?> = _multipointSupported.asStateFlow()
     private val _multipointOn = MutableStateFlow(false)
     val multipointOn: StateFlow<Boolean> = _multipointOn.asStateFlow()
-    private val _touchValues = MutableStateFlow<Map<String, TouchAction>>(emptyMap())
-    val touchValues: StateFlow<Map<String, TouchAction>> = _touchValues.asStateFlow()
+    private val _touchValues = MutableStateFlow<Map<String, TouchSetting>>(emptyMap())
+    val touchValues: StateFlow<Map<String, TouchSetting>> = _touchValues.asStateFlow()
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
     private val _permissionDenied = MutableStateFlow(false)
@@ -128,6 +130,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _connection.value = st
                 if (st is ConnectionState.Disconnected) {
                     applySnapshot(DeviceSnapshotReducer.onDisconnected(snapshot()))
+                    _touchValues.value = emptyMap()
                     if (!userDisconnected && !_busy.value && session === s) scheduleAutoReconnect()
                 }
             }
@@ -157,6 +160,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _reconnecting.value = false
             session?.disconnect()
             applySnapshot(DeviceSnapshot())
+            _touchValues.value = emptyMap()
             val s = newSession(device)
             setStatus("正在连接 ${device.name}…")
             val ok = s.connect()
@@ -177,6 +181,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             session?.disconnect()
             _battery.value = null
+            _touchValues.value = emptyMap()
             _syncedAt.value = null
             setStatus("已断开")
         }
@@ -223,6 +228,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         queryEq(s)
         queryCodec(s)
         queryScene(s)
+        queryTouch(s)
         probeMultipoint(s)
         _syncedAt.value = System.currentTimeMillis()
     }
@@ -256,6 +262,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (r is CommandResult.Success) applySnapshot(DeviceSnapshotReducer.onFrame(snapshot(), r.frame))
     }
 
+    /**
+     * 读取设备当前触控配置：对 6 个 combineIndex 依次发 240，解析 [group, class1, class2?]
+     * 填入当前动作与降噪子项位图；未应答/非法回包的组合保持缺省（界面显示「未设置」），不编造值。
+     */
+    private suspend fun queryTouch(s: HeadphoneSession) {
+        val result = LinkedHashMap<String, TouchSetting>()
+        TouchMap.allCombineIndexes.forEach { index ->
+            val r = s.request(ProtocolConstants.CMD_TAP_QUERY, LolliCommands.tapQuery(index), timeoutMs = 1200)
+            if (r is CommandResult.Success) {
+                val parsed = (LolliCommands.parseTapState(r.frame.payload) as? LolliResult.Ok)?.value
+                if (parsed != null && parsed.groupIndex == index) {
+                    TouchMap.sideGestureOf(index)?.let { (side, gesture) ->
+                        result[TouchMap.key(side, gesture)] = TouchSetting(parsed.action, parsed.subMask)
+                    }
+                }
+            }
+        }
+        _touchValues.value = result
+    }
+
+    /** 把 240/241 帧 payload 写入当前触控快照（成功回包或缺省上报帧共用）。 */
+    private fun applyTouchPayload(payload: ByteArray) {
+        val parsed = (LolliCommands.parseTapState(payload) as? LolliResult.Ok)?.value ?: return
+        val pair = TouchMap.sideGestureOf(parsed.groupIndex) ?: return
+        _touchValues.value = _touchValues.value + (TouchMap.key(pair.first, pair.second) to TouchSetting(parsed.action, parsed.subMask))
+    }
+
     private suspend fun probeMultipoint(s: HeadphoneSession) {
         val r = s.request(ProtocolConstants.CMD_ONE_TO_TWO_QUERY, LolliCommands.oneToTwoQuery(), timeoutMs = 1000)
         _multipointSupported.value = when (r) {
@@ -276,6 +309,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     viewModelScope.launch { queryEq(s) }
                 }
             }
+            ProtocolConstants.CMD_TAP_QUERY, ProtocolConstants.CMD_TAP_SET ->
+                applyTouchPayload(frame.payload)
             ProtocolConstants.CMD_DEVICE_EXCEPTION ->
                 setStatus(LolliCommands.deviceExceptionMessage(frame.payload))
         }
@@ -452,17 +487,63 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 任务 10.2：设置触控顶层动作（241 [combineIndex, childValue]），成功后记录当前值，失败/超时保持原值。 */
+    /** 设置触控顶层动作（241 [combineIndex, childValue]），成功后按回包记录当前动作与子项位图，失败/超时保持原值。 */
     fun selectTouch(side: EarSide, gesture: TouchGesture, action: TouchAction) {
         val s = session ?: return
         if (_busy.value) return
         _busy.value = true
         viewModelScope.launch {
-            val key = "$side:$gesture"
+            val key = TouchMap.key(side, gesture)
             when (val r = s.request(ProtocolConstants.CMD_TAP_SET, TouchMap.setFrame(side, gesture, action))) {
                 is CommandResult.Success -> {
-                    _touchValues.value = _touchValues.value + (key to action)
-                    setStatus("触控：${side.label}·${gesture.label} → ${action.label}")
+                    val parsed = (LolliCommands.parseTapState(r.frame.payload) as? LolliResult.Ok)?.value
+                    val setting = if (parsed != null && parsed.groupIndex == TouchMap.combineIndex(side, gesture)) {
+                        TouchSetting(parsed.action, parsed.subMask)
+                    } else {
+                        TouchSetting(action, null)
+                    }
+                    _touchValues.value = _touchValues.value + (key to setting)
+                    setStatus("触控：${side.label}·${gesture.label} → ${setting.action.label}")
+                }
+                is CommandResult.DeviceError -> setStatus(r.message)
+                is CommandResult.Timeout -> setStatus("触控设置超时，已保持原值")
+                is CommandResult.Error -> setStatus(r.reason)
+            }
+            _busy.value = false
+        }
+    }
+
+    /**
+     * 切换触控「降噪模式」的降噪子项：241 [combineIndex, 0x07, newMask]。
+     * 允许自由勾选 1~5 项（至少保留 1 项，取消最后一项时只提示不下发）；成功后以设备回显更新位图，失败/超时保持原值。
+     */
+    fun toggleTouchAncSub(side: EarSide, gesture: TouchGesture, option: AncTouchOption) {
+        val s = session ?: return
+        if (_busy.value) return
+        val key = TouchMap.key(side, gesture)
+        val current = _touchValues.value[key]
+        if (current == null || current.action != TouchAction.ANC_MODE) return
+        val newMask = TouchMap.toggleAncMask(current.subMask, option)
+        if (!TouchMap.isValidAncMask(newMask)) {
+            setStatus("至少选择 1 项")
+            return
+        }
+        _busy.value = true
+        viewModelScope.launch {
+            when (val r = s.request(ProtocolConstants.CMD_TAP_SET, TouchMap.setAncSubFrame(side, gesture, newMask))) {
+                is CommandResult.Success -> {
+                    val parsed = (LolliCommands.parseTapState(r.frame.payload) as? LolliResult.Ok)?.value
+                    val updated = if (
+                        parsed != null &&
+                        parsed.groupIndex == TouchMap.combineIndex(side, gesture) &&
+                        parsed.action == TouchAction.ANC_MODE
+                    ) {
+                        TouchSetting(parsed.action, parsed.subMask ?: newMask)
+                    } else {
+                        TouchSetting(TouchAction.ANC_MODE, newMask)
+                    }
+                    _touchValues.value = _touchValues.value + (key to updated)
+                    setStatus("降噪子项：${TouchMap.ancLabels(updated.subMask).joinToString("/")}")
                 }
                 is CommandResult.DeviceError -> setStatus(r.message)
                 is CommandResult.Timeout -> setStatus("触控设置超时，已保持原值")

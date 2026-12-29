@@ -86,6 +86,49 @@ class LolliCommandsTest {
         assertEquals("AA EC F0 00 01 04 8B", FrameCodec.toHex(LolliCommands.tapQuery(4)))
         assertEquals("AA EC F1 00 02 01 07 91", FrameCodec.toHex(LolliCommands.tapSet(1, 7)))
         assertEquals("AA EC F1 00 02 01 08 92", FrameCodec.toHex(LolliCommands.tapSet(1, 8)))
+        // 降噪子项写入：241 [combineIndex, 0x07, mask]，checksum 来自官方 App 真机抓帧
+        assertEquals("AA EC F1 00 03 01 07 13 A5", FrameCodec.toHex(LolliCommands.tapSetAncSub(1, 0x13)))
+        assertEquals("AA EC F1 00 03 01 07 11 A3", FrameCodec.toHex(LolliCommands.tapSetAncSub(1, 0x11)))
+        assertEquals("AA EC F1 00 03 01 07 03 95", FrameCodec.toHex(LolliCommands.tapSetAncSub(1, 0x03)))
+    }
+
+    @Test
+    fun parseTapStateFromCapturedFrames() {
+        // 240 查询回包 [group, class1, class2]：右耳双击/三击/长按 = 无功能(01)，class2=00
+        assertEquals(
+            LolliResult.Ok(LolliCommands.TapState(2, TouchAction.NONE, null)),
+            LolliCommands.parseTapState(FrameCodec.hexToBytes("02 01 00")),
+        )
+        assertEquals(
+            LolliResult.Ok(LolliCommands.TapState(4, TouchAction.NONE, null)),
+            LolliCommands.parseTapState(FrameCodec.hexToBytes("04 01 00")),
+        )
+        assertEquals(
+            LolliResult.Ok(LolliCommands.TapState(9, TouchAction.NONE, null)),
+            LolliCommands.parseTapState(FrameCodec.hexToBytes("09 01 00")),
+        )
+        // 241 降噪子项回显 / 240 上报：[01, 07, 13] = 左耳双击 降噪模式，mask 0x13
+        assertEquals(
+            LolliResult.Ok(LolliCommands.TapState(1, TouchAction.ANC_MODE, 0x13)),
+            LolliCommands.parseTapState(FrameCodec.hexToBytes("01 07 13")),
+        )
+        assertEquals(
+            LolliResult.Ok(LolliCommands.TapState(1, TouchAction.ANC_MODE, 0x03)),
+            LolliCommands.parseTapState(FrameCodec.hexToBytes("01 07 03")),
+        )
+        assertEquals(
+            LolliResult.Ok(LolliCommands.TapState(1, TouchAction.ANC_MODE, 0x11)),
+            LolliCommands.parseTapState(FrameCodec.hexToBytes("01 07 11")),
+        )
+        // 241 顶层普通动作回包 2 字节 [02, 08] = 右耳双击 场景模式（无子项）
+        assertEquals(
+            LolliResult.Ok(LolliCommands.TapState(2, TouchAction.SCENE_MODE, null)),
+            LolliCommands.parseTapState(FrameCodec.hexToBytes("02 08")),
+        )
+        assertTrue(LolliCommands.parseTapState(byteArrayOf()) is LolliResult.Err)
+        assertTrue(LolliCommands.parseTapState(byteArrayOf(0x01)) is LolliResult.Err)
+        assertTrue(LolliCommands.parseTapState(FrameCodec.hexToBytes("01 00")) is LolliResult.Err)
+        assertTrue(LolliCommands.parseTapState(FrameCodec.hexToBytes("01 0A")) is LolliResult.Err)
     }
 
     @Test

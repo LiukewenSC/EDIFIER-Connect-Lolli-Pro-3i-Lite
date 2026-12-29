@@ -194,3 +194,50 @@
 - 变更：`AndroidManifest.xml` `<application android:label="EDIFIER Lite">`；`ConsoleScreen`/`LandingScreen` 顶栏 kicker 改为 `EDIFIER LITE`；`LandingScreen`/`SettingsScreen` 页脚改为 `EDIFIER Lite · 离线可用`；包名 `com.kewen.pureheadphone` 与协议/功能不变。
 - 自动化：`gradlew :app:testDebugUnitTest` **59 项通过**；`gradlew :app:connectedDebugAndroidTest` **22 项通过**（更新 `AppShellUiTest` / `ConsoleScreensTest` 页脚断言）。
 - 真机：桌面应用抽屉图标下方名称显示「EDIFIER Lite」（与官方 EDIFIER Connect 并排显示，`docs/captures/c1-console-ui/22-launcher-edifier-lite.png`）；控制台顶栏 kicker 显示 `EDIFIER LITE`（`docs/captures/c1-console-ui/23-console-edifier-lite.png`）；落地页顶栏 `EDIFIER LITE`、页脚 `EDIFIER Lite · 离线可用`；设置页页脚 `EDIFIER Lite · 离线可用`。应用当前处于已连接控制台状态（17:00 已同步）。
+
+## 10. 触控当前值回读与降噪子项（2026-12-28 追加验证）
+
+### 10.1 协议抓帧（官方 App 8.5.7「操控设置」真机 + REA 对照）
+
+- 240 查询回包固定 3 字节 `[group, class1, class2]`：`AA EC F0 00 01 02 89` → `BB EC F0 00 03 02 01 00 9D`（右耳双击=无功能）、index 4 → `04 01 00`、index 9 → `09 01 00`。
+- 降噪模式子项写入 241 `[combineIndex, 0x07, mask]`：
+  - 取消降噪关（0x13→0x03）：`AA EC F1 00 03 01 07 03 95` → `BB EC F1 00 03 01 07 03 A6` + `BB EC F0 00 03 01 07 03 A5`
+  - 勾选降噪关（0x03→0x13）：`AA EC F1 00 03 01 07 13 A5` → `BB EC F1 00 03 01 07 13 B6` + `BB EC F0 00 03 01 07 13 B5`
+  - 取消舒适降噪（0x13→0x11）：`AA EC F1 00 03 01 07 11 A3` → `BB EC F1 00 03 01 07 11 B4` + `BB EC F0 00 03 01 07 11 B3`
+- 子项顺序与位序：深度降噪(bit0)、舒适降噪(bit1)、防风噪(bit2)、环境声(bit3)、降噪关(bit4)；官方控件截图 `31-official-anc-sub-panel.png`。
+- 数量约束：官方客户端 `ControlHelper.checkMultiSelected` 校验 `minSelectCount=2 / maxSelectCount=3`；点第 4 项或从 2 项继续取消时仅 Toast「只能选择2~3项」且 **不下发 241**（logcat 无新帧）。截图 `32-official-anc-sub-limit-toast.png`。
+- 场景模式（08）无子项：241 `AA EC F1 00 02 02 08 93` → 2 字节回包 `BB EC F1 00 02 02 08 A4`，官方界面不展开子菜单；恢复无功能 `AA EC F1 00 02 02 01 8C` → `BB EC F1 00 02 02 01 9D`。
+- 抓帧后设备原值保持/恢复为：左耳轻触2下=降噪模式（mask 0x13：深度/舒适/降噪关）、左耳轻触3下=场景模式，其余无功能。
+
+### 10.2 本 App 实现与真机对照
+
+| 验证项 | 结果 | 证据 |
+|---|---|---|
+| 退出重进后回显当前值（问题 2） | 通过 | 首轮新包连接后首页触控摘要直接显示：左耳轻触2下「降噪模式」、轻触3下「场景模式」、右耳均「无功能」，不再整页「未设置」（`30-console-summary-readback-after-restart.png`）；进入编辑页「当前 降噪模式」并展开降噪子项 已选 3/3、勾选深度降噪/舒适降噪/降噪关（`24-console-anc-sub-options.png`）；再次 `am force-stop` 杀进程重启连接后同样回显（`29-console-touch-readback-after-restart.png`） |
+| 降噪子项面板（问题 1） | 通过 | 仅左耳轻触2下（降噪模式）行下展开面板，5 个 chip 按 3+2 排列，选中项带橙色描边/浅橙底/勾；标题「降噪子项」+「已选 3/3」（`24-console-anc-sub-options.png`） |
+| 已选 3 项继续勾选被拦截 | 通过 | 点「防风噪」：Snackbar「只能选择 2~3 项」，已选仍 3/3、chip 未选中、无 241 下发（`25-console-anc-sub-max-block.png`） |
+| 取消已选子项（3→2） | 通过 | 点「舒适降噪」：设备回显 `[01,07,11]`，界面「已选 2/3」，Snackbar「降噪子项：深度降噪/降噪关」（`26-console-anc-sub-two-selected.png`） |
+| 已选 2 项继续取消被拦截 | 通过 | 点「降噪关」：Snackbar「只能选择 2~3 项」，已选仍 2/3（`27-console-anc-sub-min-block.png`） |
+| 恢复原状态（2→3） | 通过 | 重新点选「舒适降噪」：设备回显 `[01,07,13]`，界面「已选 3/3」，Snackbar「降噪子项：深度降噪/舒适降噪/降噪关」（`28-console-anc-sub-restored.png`） |
+| 场景模式顶层切换（2 字节回包解析） | 通过 | 右耳轻触2下切「场景模式」→ Snackbar「触控：右耳·轻触2下 → 场景模式」、不显示降噪子项；再切回「无功能」→ 恢复；设备值还原 |
+| 首页摘要只显示动作名 | 通过 | 按用户确认，摘要卡维持「降噪模式」等动作名，不追加子项小字（`30-console-summary-readback-after-restart.png`） |
+
+### 10.3 自动化与文档更新
+
+- `gradlew :app:testDebugUnitTest`：**66 项**全部通过（新增 `TouchModelsTest` 反查/位序/mask 解码 0x13 与 0x19/2~3 校验/子项黄金帧用例、`LolliCommandsTest.parseTapStateFromCapturedFrames` 与子项黄金帧）。
+- `gradlew :app:connectedDebugAndroidTest`（NE2210 - 16）：**25 项**全部通过（新增 `touchEdit_ancAction_showsSubPanelWithDeviceMask`、`touchEdit_ancSubToggle_dispatchesOption`、`touchEdit_ancSubChips_busyDisablesAndBlocksCallback`；更新说明文案与 TouchSetting 类型）。
+- 文档：`docs/lolli-pro-3i-commands.md` §7/§11 补充 240 回包布局、241 子项写入黄金帧、5 项位序、2~3 约束与场景无子项；`openspec/changes/c1-console-ui/specs/touch-controls/spec.md` 新增当前值回读/降噪子项需求，`specs/device-console-ui/spec.md` 触控编辑页需求与场景同步；`design.md`/`tasks.md` 追加第 12 组。
+- 审计：未新增依赖/权限/资源（本轮仅修改 Kotlin 源码与文档）；源码禁词审计仍 0 命中；新图标 `ConsoleIcons.Check` 为自绘矢量。
+- 设备还原：左耳轻触2下=降噪模式（深度/舒适/降噪关 3 项，mask 0x13）、左耳轻触3下=场景模式、其余手势无功能；降噪=环境声、场景=音乐、音效=经典、LDAC=关闭LDAC；蓝牙开启；官方 App 已强制停止以让出 SPP，纯耳机 App（EDIFIER Lite debug）保持安装并停留在控制台。
+
+### 10.4 解除 2~3 项限制并验证全选 5 项（按用户要求，2026-12-29 完成）
+
+- 需求：允许把 5 个降噪档位全部设为触控循环（或任意 1~5 项），不沿用官方客户端 2~3 项上限。
+- 代码改动：`TouchMap.ANC_SUB_MIN=1 / ANC_SUB_MAX=5`，`isValidAncMask(newMask)` 校验 1~5 项（全选 `0x1F` 合法；取消最后一项提示「至少选择 1 项」不下发）；`AppViewModel.toggleTouchAncSub` 改用新校验；`TouchEditScreen` 计数改「已选 n/5」、说明改「降噪模式可自由选择 1~5 个档位参与触控循环；场景模式及其他动作直接切换。」。
+- 自动化：`gradlew :app:testDebugUnitTest` **66 项通过**（`ancToggleValidationAllowsOneToFive` 覆盖 3→4→5 项、`0x1F` 全选与 `AA EC F1 00 03 01 07 1F B1` 写帧、取消最后一项非法）；`ConsoleScreensTest.touchEdit_ancSubPanel_allFiveSelectedSupported` 覆盖 已选 5/5 全选中；`gradlew :app:connectedDebugAndroidTest`（NE2210 - 16）**26 项全部通过**。
+- 真机验证（OnePlus NE2210 + Lolli Pro 3i，2026-12-29 06:46–06:48）：
+  - 安装新包连接后就绪：编辑页显示「当前 降噪模式 / 已选 3/5」（设备当时为 深度降噪/舒适降噪/防风噪，mask 0x07；`33-console-anc-sub-3of5-before.png`）。
+  - 点「防风噪」取消：设备回显 `[01,07,03]` → 已选 2/5，Snackbar「降噪子项：深度降噪/舒适降噪」（`36-console-anc-sub-2of5-toggle.png`），确认超 3 项不再被拦截且以回显为准。
+  - 依次点「防风噪」「环境声」「降噪关」：应用按 241 `[01,07,mask]` 依次下发（掩码 0x07→0x0F→0x1F，校验和分别为 `AA EC F1 00 03 01 07 07 99`、`AA EC F1 00 03 01 07 0F A1`、`AA EC F1 00 03 01 07 1F B1`），设备均接受并回显 → 界面 **已选 5/5**、5 个子项全部选中（`34-console-anc-sub-all5-selected.png`）。
+  - 杀进程重启后重新连接：240 回读仍为 5 项全选 → 编辑页保持 **已选 5/5**（`35-console-anc-sub-all5-after-restart.png`），证明耳机固件接受并持久化了 `mask=0x1F`（固件本身不限制 3 项，2~3 项只是官方 App 客户端规则）。
+- 结论：**全选 5 项写入成功并持久化**；耳机当前保持在 左耳 轻触2下 = 降噪模式（深度降噪/舒适降噪/防风噪/环境声/降噪关 5 项全选，mask 0x1F）。取消最后 1 项的本地拦截由单测覆盖。

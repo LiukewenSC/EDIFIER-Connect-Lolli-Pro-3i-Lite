@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -31,19 +32,108 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.kewen.pureheadphone.AppViewModel
 import com.kewen.pureheadphone.formatSyncedAt
+import com.kewen.pureheadphone.protocol.AncMode
+import com.kewen.pureheadphone.protocol.AncTouchOption
 import com.kewen.pureheadphone.protocol.EarSide
+import com.kewen.pureheadphone.protocol.EqPreset
+import com.kewen.pureheadphone.protocol.LdacOption
+import com.kewen.pureheadphone.protocol.SceneMode
+import com.kewen.pureheadphone.protocol.TouchAction
+import com.kewen.pureheadphone.protocol.TouchGesture
+import com.kewen.pureheadphone.ui.components.ConsoleTabBar
 import com.kewen.pureheadphone.ui.theme.ConsoleTheme
 import com.kewen.pureheadphone.ui.theme.ConsoleTokens
 
-enum class ConsoleRoute { Console, TouchEdit, Settings }
+/**
+ * 无状态就绪态壳层：当前 Tab 的页面 + 固定底部双 Tab 栏 + 底部动作抽屉覆盖层。
+ * 抽屉覆盖在 TabBar 之上；根级 Snackbar 与进度条由 [ConsoleApp] 排在其后绘制，保证始终可见。
+ */
+@Composable
+fun ConsoleHome(
+    activeTab: ConsoleTab,
+    controlState: ConsoleUiState,
+    touchState: TouchSettingsUiState,
+    contextKey: String?,
+    sheetKey: String?,
+    onTab: (ConsoleTab) -> Unit,
+    onOpenSettings: () -> Unit,
+    onAnc: (AncMode) -> Unit,
+    onScene: (SceneMode) -> Unit,
+    onEq: (EqPreset) -> Unit,
+    onLdac: (LdacOption) -> Unit,
+    onOpenSheet: (EarSide, TouchGesture) -> Unit,
+    onDismissSheet: () -> Unit,
+    onSelectContext: (String) -> Unit,
+    onPick: (EarSide, TouchGesture, TouchAction) -> Unit,
+    onToggleAncSub: (EarSide, TouchGesture, AncTouchOption) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sheetTarget = sheetTargetOf(sheetKey)
+    val sheetCurrent = sheetTarget?.let { touchState.values[it.key] }
+    val sheetEnabled = touchState.ready && !touchState.busy
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ConsoleTokens.Bg),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                when (activeTab) {
+                    ConsoleTab.Control -> ConsoleScreen(
+                        state = controlState,
+                        onAnc = onAnc,
+                        onEq = onEq,
+                        onScene = onScene,
+                        onLdac = onLdac,
+                        onOpenSettings = onOpenSettings,
+                    )
+                    ConsoleTab.Touch -> TouchSettingsScreen(
+                        state = touchState,
+                        contextKey = contextKey,
+                        onSelectContext = onSelectContext,
+                        onOpenSheet = onOpenSheet,
+                        onToggleAncSub = onToggleAncSub,
+                        onOpenSettings = onOpenSettings,
+                    )
+                }
+            }
+            ConsoleTabBar(
+                selectedTab = activeTab,
+                onSelect = onTab,
+            )
+        }
+
+        TouchActionSheetOverlay(
+            target = sheetTarget,
+            current = sheetCurrent,
+            enabled = sheetEnabled,
+            onPick = { action -> sheetTarget?.let { onPick(it.side, it.gesture, action) } },
+            onToggleAncSub = { option -> sheetTarget?.let { onToggleAncSub(it.side, it.gesture, option) } },
+            onDismiss = onDismissSheet,
+        )
+    }
+}
+
+private fun snackbarBottomPadding(ready: Boolean, showSettings: Boolean, sheetOpen: Boolean): Dp = when {
+    !ready || showSettings -> 8.dp
+    sheetOpen -> 84.dp
+    else -> 76.dp
+}
 
 /**
- * C1 界面根壳层：就绪态进入控制台/二级页，非就绪态展示连接落地页；
- * 负责 Snackbar 收集、本地路由与返回处理（不引入 navigation 库）。
+ * C2 界面根壳层：非就绪展示连接落地页；就绪展示「控制 / 触控」双 Tab 壳层（[ConsoleHome]）；
+ * 设置页从任一 Tab 或落地页打开，返回时回到来源 Tab。负责 Snackbar 收集、本地导航与统一返回键，
+ * 不引入 navigation 库。
  */
 @Composable
 fun ConsoleApp(viewModel: AppViewModel) {
@@ -66,12 +156,21 @@ fun ConsoleApp(viewModel: AppViewModel) {
     val multipointOn by viewModel.multipointOn.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
-    var route by rememberSaveable { mutableStateOf(ConsoleRoute.Console) }
-    var touchSide by rememberSaveable { mutableStateOf(EarSide.LEFT) }
+    var homeTab by rememberSaveable { mutableStateOf(ConsoleTab.Control) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var settingsReturnTab by rememberSaveable { mutableStateOf(ConsoleTab.Control) }
+    var sheetKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var ancContextKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // 断连（非就绪）时回到落地页；重新就绪后从控制台首页开始。
+    // 断连（非就绪）时清空就绪态 UI 状态并回到落地页；重新就绪后默认从「控制」Tab 开始。
     LaunchedEffect(ready) {
-        if (!ready) route = ConsoleRoute.Console
+        if (!ready) {
+            homeTab = ConsoleTab.Control
+            showSettings = false
+            settingsReturnTab = ConsoleTab.Control
+            sheetKey = null
+            ancContextKey = null
+        }
     }
     // 新事件先关闭当前 Snackbar 再展示最新一条（最新优先）。
     LaunchedEffect(statusEvent) {
@@ -79,7 +178,25 @@ fun ConsoleApp(viewModel: AppViewModel) {
         snackbarHostState.currentSnackbarData?.dismiss()
         snackbarHostState.showSnackbar(event.text, duration = SnackbarDuration.Short)
     }
-    BackHandler(enabled = route != ConsoleRoute.Console) { route = ConsoleRoute.Console }
+
+    fun closeSettings() {
+        showSettings = false
+        if (ready) homeTab = settingsReturnTab
+    }
+
+    val backAction = resolveConsoleBack(
+        sheetOpen = ready && sheetKey != null,
+        settingsOpen = showSettings,
+        activeTab = homeTab,
+    )
+    BackHandler(enabled = backAction != ConsoleBackAction.System) {
+        when (backAction) {
+            ConsoleBackAction.CloseSheet -> sheetKey = null
+            ConsoleBackAction.CloseSettings -> closeSettings()
+            ConsoleBackAction.GoToControl -> homeTab = ConsoleTab.Control
+            ConsoleBackAction.System -> Unit
+        }
+    }
 
     val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
@@ -97,7 +214,7 @@ fun ConsoleApp(viewModel: AppViewModel) {
                 .navigationBarsPadding(),
         ) {
             when {
-                route == ConsoleRoute.Settings -> SettingsScreen(
+                showSettings -> SettingsScreen(
                     state = SettingsUiState(
                         connectionLabel = stateLabel(connection),
                         connected = ready,
@@ -106,7 +223,7 @@ fun ConsoleApp(viewModel: AppViewModel) {
                         multipointSupported = multipointSupported,
                         multipointOn = multipointOn,
                     ),
-                    onBack = { route = ConsoleRoute.Console },
+                    onBack = { closeSettings() },
                     onRefresh = { viewModel.refresh() },
                     onDisconnect = { viewModel.disconnect() },
                     onConnect = { viewModel.connect() },
@@ -123,37 +240,48 @@ fun ConsoleApp(viewModel: AppViewModel) {
                     ),
                     onPrimary = { viewModel.connect() },
                     onRequestPermission = { permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT) },
-                    onOpenSettings = { route = ConsoleRoute.Settings },
+                    onOpenSettings = {
+                        settingsReturnTab = homeTab
+                        showSettings = true
+                    },
                 )
-                route == ConsoleRoute.TouchEdit -> TouchEditScreen(
-                    side = touchSide,
-                    values = touchValues,
-                    busy = busy,
-                    ready = ready,
-                    onSide = { touchSide = it },
-                    onPick = { side, gesture, action -> viewModel.selectTouch(side, gesture, action) },
-                    onBack = { route = ConsoleRoute.Console },
-                )
-                else -> ConsoleScreen(
-                    state = ConsoleUiState(
+                else -> ConsoleHome(
+                    activeTab = homeTab,
+                    controlState = ConsoleUiState(
                         battery = battery,
                         anc = anc,
                         eq = eq,
                         ldac = ldac,
                         scene = scene,
-                        touchValues = touchValues,
                         busy = busy,
                         syncedAtLabel = syncedAtLabel,
                     ),
-                    onAnc = { viewModel.selectAnc(it) },
-                    onEq = { viewModel.selectEq(it) },
-                    onScene = { viewModel.selectScene(it) },
-                    onLdac = { viewModel.selectLdac(it) },
-                    onEditTouch = {
-                        touchSide = EarSide.LEFT
-                        route = ConsoleRoute.TouchEdit
+                    touchState = TouchSettingsUiState(
+                        values = touchValues,
+                        busy = busy,
+                        ready = ready,
+                        syncedAtLabel = syncedAtLabel,
+                    ),
+                    contextKey = ancContextKey,
+                    sheetKey = sheetKey,
+                    onTab = { homeTab = it },
+                    onOpenSettings = {
+                        settingsReturnTab = homeTab
+                        showSettings = true
                     },
-                    onOpenSettings = { route = ConsoleRoute.Settings },
+                    onAnc = { viewModel.selectAnc(it) },
+                    onScene = { viewModel.selectScene(it) },
+                    onEq = { viewModel.selectEq(it) },
+                    onLdac = { viewModel.selectLdac(it) },
+                    onOpenSheet = { side, gesture ->
+                        val key = touchFieldKey(side, gesture)
+                        sheetKey = key
+                        ancContextKey = key
+                    },
+                    onDismissSheet = { sheetKey = null },
+                    onSelectContext = { ancContextKey = it },
+                    onPick = { side, gesture, action -> viewModel.selectTouch(side, gesture, action) },
+                    onToggleAncSub = { side, gesture, option -> viewModel.toggleTouchAncSub(side, gesture, option) },
                 )
             }
             if (ready && busy) {
@@ -169,7 +297,15 @@ fun ConsoleApp(viewModel: AppViewModel) {
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        bottom = snackbarBottomPadding(
+                            ready = ready,
+                            showSettings = showSettings,
+                            sheetOpen = sheetKey != null,
+                        ),
+                    ),
             ) { data ->
                 Snackbar(
                     snackbarData = data,

@@ -91,8 +91,8 @@
 
 | 功能 | 命令 | 编号 | 请求 payload | 响应/说明 | 状态 |
 |---|---|---|---|---|---|
-| 手势/按键功能查询 | `tap_query` | 240 | `[combineIndex]`（`getControlSettingCommand(combineIndex)`） | 响应布局**待展开** | 请求格式已验证 |
-| 手势/按键功能设置 | `tap_set` | 241 | `[combineIndex, parentValues…]` 或 `[combineIndex, parentValues…, childValue]`（`setControlSettingCommand(combineIndex, parentValues, childValue, desc)`） | — | 请求格式已验证 |
+| 手势/按键功能查询 | `tap_query` | 240 | `[combineIndex]`（`getControlSettingCommand(combineIndex)`） | 回包 payload `[group, class1, class2?]`：group=combineIndex，class1=顶层动作值（01..09），class2=多选子项位图（仅降噪模式有，其余为 0 或缺省）；官方 `ControlSettingViewModel.updateGroupSelected` 解析 | 已验证（真机抓帧） |
+| 手势/按键功能设置 | `tap_set` | 241 | 顶层 `[combineIndex, childValue]`；降噪子项 `[combineIndex, 0x07, mask]`（`setControlSettingCommand(combineIndex, parentValues, childValue, desc)`） | 顶层普通动作回包 2 字节 `[group, class1]`；降噪模式回包 3 字节 `[group, 07, mask]` 并伴随设备 `240` 上报 | 已验证（真机抓帧） |
 | 触控灵敏度查询 | `tap_sensitivity_query` | 253 | 空（`getTapSetting`） | 响应：`payload[0]=funIndex`、`payload[1]=funValue`、`payload[2]`（可选）=`sport`（`TapSensitivityViewModel.notifyFromCmd` `ev_41c6b161…c891`） | 已验证 |
 | 触控灵敏度设置 | `tap_sensitivity_set` | 254 | `[index, value]` 或 `[index, value, byteSport]`（`setTapSetting(index, value, byteSport, desc)`） | 设备回 `254` 后 ViewModel 自动再查 `253`（`notifyFromCmd`） | 已验证 |
 
@@ -180,8 +180,15 @@
   | 长按 | 08 | 09 |
 - 选项值 childValue（241 第二字节，共 9 项）：01=无功能、02=播放/暂停、03=上一曲、04=下一曲、05=音量加、06=音量减、07=降噪模式、08=场景模式、09=唤醒手机语音助手。
 - 实测帧示例：左耳双击无功能 AA EC F1 00 02 01 01 8B；左耳双击场景模式 AA EC F1 00 02 01 08 92；左耳长按无功能 AA EC F1 00 02 08 01 92；右耳长按无功能 AA EC F1 00 02 09 01 93。
-- 带子项的选项（07 降噪模式 / 08 场景模式）会在写入后展开子菜单，子项写入的 parentValues 布局首版未实现（App 仅写顶层选项）。
-- 本 App 实现：TouchMap（EarSide/TouchGesture/TouchAction，TouchModelsTest 3 项单测）+ AppViewModel.selectTouch（241 下发，成功记录当前值，失败/超时保持原值）+ TouchPanel（左/右耳切换 × 3 手势 × 9 选项，横向滚动 Chips）。真机验证：触控：左耳·轻触2下 → 播放/暂停 → 恢复 场景模式 均成功。
+- 降噪子项（2026-12-28 晚补充抓帧，官方 App 8.5.7 + 真机）：
+  - 240 查询回包固定 3 字节 `[group, class1, class2]`：`AA EC F0 00 01 02 89`（index=2）→ `BB EC F0 00 03 02 01 00 9D`（右耳双击=无功能，class2=00）；index=4 → `04 01 00`；index=9 → `09 01 00`。
+  - 顶层选降噪模式 241 `[ci, 07]` → 回包 3 字节 `[ci, 07, mask]`；mask 为 5 位位图，bit0..bit4 依次对应 **深度降噪 / 舒适降噪 / 防风噪 / 环境声 / 降噪关**（与官方「操控设置」子项顺序及勾选状态一一对应）。例：`0x13`=深度降噪+舒适降噪+降噪关（3 项）。
+  - 子项写入 241 `[ci, 07, newMask]` 实测：取消降噪关 `AA EC F1 00 03 01 07 03 95` → `BB EC F1 00 03 01 07 03 A6` + `BB EC F0 00 03 01 07 03 A5`；勾选降噪关 `... 01 07 13 A5` → `BB EC F1 00 03 01 07 13 B6` + `BB EC F0 00 03 01 07 13 B5`；取消舒适降噪 `... 01 07 11 A3` → 回显 `01 07 11`。
+  - 数量约束（官方客户端 `ControlHelper.checkMultiSelected` + CSBean `min/maxSelectCount`）：**只能选择 2~3 项**。点第 4 项或从 2 项继续取消时官方 App 仅弹 Toast「只能选择2~3项」且**不下发** 241（实测无 SPP 帧）。
+  - 场景模式（08）无子项：241 `AA EC F1 00 02 02 08 93` → 2 字节回包 `BB EC F1 00 02 02 08 A4`，官方界面不展开子菜单。
+  - 还原：右耳双击恢复无功能 `AA EC F1 00 02 02 01 8C` → `BB EC F1 00 02 02 01 9D`；左耳双击恢复 `mask=0x13`。
+- 本 App 实现：`TouchModels.kt`（`TouchSetting(action, subMask)`、`AncTouchOption` 5 项位序、`TouchMap` 的 240 反查/位图切换/数量校验/子项黄金帧）+ `LolliCommands.parseTapState` / `tapSetAncSub` + `AppViewModel`（`refreshAll` 查询 6 个 combineIndex 的 240 回填 `_touchValues`；断连/重连清空并重查；`selectTouch` 顶层写入按回包记录；`toggleTouchAncSub` 校验后下发 `[ci,07,mask]` 并以回显更新）+ `TouchEditScreen`（降噪模式展开子项面板、多选 chip、已选 n/5）。
+- **限制解除（按用户要求）**：最初按官方客户端规则限制 2~3 项；随后按用户要求解除为 1~5 项均可自由勾选（含全选 `mask=0x1F`，写帧 `AA EC F1 00 03 01 07 1F B1`），仅拦截取消最后一项（提示「至少选择 1 项」）。**固件实测接受并持久化全选 `0x1F`**（2026-12-29 真机：依次勾选至 5/5，杀进程重启后 240 回读仍为 5 项全选；固件本身不限制 3 项，官方 2~3 只是客户端规则；见 `docs/verification-c1-console-ui.md` §10.4）。
 
 ## 12. 场景模式与音效联动实测（2026-12-28，官方 App 8.5.7 抓帧 + 真机）
 

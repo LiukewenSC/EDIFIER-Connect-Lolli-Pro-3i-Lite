@@ -1,24 +1,34 @@
 package com.kewen.pureheadphone
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kewen.pureheadphone.protocol.AncMode
+import com.kewen.pureheadphone.protocol.AncTouchOption
 import com.kewen.pureheadphone.protocol.DeviceState
 import com.kewen.pureheadphone.protocol.EarSide
 import com.kewen.pureheadphone.protocol.EqPreset
@@ -26,6 +36,7 @@ import com.kewen.pureheadphone.protocol.LdacOption
 import com.kewen.pureheadphone.protocol.SceneMode
 import com.kewen.pureheadphone.protocol.TouchAction
 import com.kewen.pureheadphone.protocol.TouchGesture
+import com.kewen.pureheadphone.protocol.TouchSetting
 import com.kewen.pureheadphone.session.ConnectionState
 import com.kewen.pureheadphone.ui.ConsoleScreen
 import com.kewen.pureheadphone.ui.ConsoleUiState
@@ -33,7 +44,11 @@ import com.kewen.pureheadphone.ui.LandingScreen
 import com.kewen.pureheadphone.ui.LandingUiState
 import com.kewen.pureheadphone.ui.SettingsScreen
 import com.kewen.pureheadphone.ui.SettingsUiState
-import com.kewen.pureheadphone.ui.TouchEditScreen
+import com.kewen.pureheadphone.ui.TouchActionSheet
+import com.kewen.pureheadphone.ui.TouchActionSheetOverlay
+import com.kewen.pureheadphone.ui.TouchActionSheetTarget
+import com.kewen.pureheadphone.ui.TouchSettingsScreen
+import com.kewen.pureheadphone.ui.TouchSettingsUiState
 import com.kewen.pureheadphone.ui.theme.ConsoleTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,12 +62,12 @@ class ConsoleScreensTest {
     val composeRule = createComposeRule()
 
     private val sampleTouchValues = mapOf(
-        "${EarSide.LEFT}:${TouchGesture.DOUBLE_TAP}" to TouchAction.PLAY_PAUSE,
-        "${EarSide.LEFT}:${TouchGesture.TRIPLE_TAP}" to TouchAction.NEXT,
-        "${EarSide.LEFT}:${TouchGesture.LONG_PRESS}" to TouchAction.ANC_MODE,
-        "${EarSide.RIGHT}:${TouchGesture.DOUBLE_TAP}" to TouchAction.PLAY_PAUSE,
-        "${EarSide.RIGHT}:${TouchGesture.TRIPLE_TAP}" to TouchAction.NEXT,
-        "${EarSide.RIGHT}:${TouchGesture.LONG_PRESS}" to TouchAction.VOICE_ASSISTANT,
+        "${EarSide.LEFT}:${TouchGesture.DOUBLE_TAP}" to TouchSetting(TouchAction.ANC_MODE, 0x13),
+        "${EarSide.LEFT}:${TouchGesture.TRIPLE_TAP}" to TouchSetting(TouchAction.PLAY_PAUSE),
+        "${EarSide.LEFT}:${TouchGesture.LONG_PRESS}" to TouchSetting(TouchAction.NEXT),
+        "${EarSide.RIGHT}:${TouchGesture.DOUBLE_TAP}" to TouchSetting(TouchAction.PLAY_PAUSE),
+        "${EarSide.RIGHT}:${TouchGesture.TRIPLE_TAP}" to TouchSetting(TouchAction.VOICE_ASSISTANT),
+        "${EarSide.RIGHT}:${TouchGesture.LONG_PRESS}" to TouchSetting(TouchAction.SCENE_MODE),
     )
 
     private val readyState = ConsoleUiState(
@@ -61,7 +76,6 @@ class ConsoleScreensTest {
         eq = EqPreset.CLASSIC,
         ldac = LdacOption.OFF,
         scene = SceneMode.MUSIC,
-        touchValues = sampleTouchValues,
         busy = false,
         syncedAtLabel = "12:30",
     )
@@ -72,7 +86,6 @@ class ConsoleScreensTest {
         onEq: (EqPreset) -> Unit = {},
         onScene: (SceneMode) -> Unit = {},
         onLdac: (LdacOption) -> Unit = {},
-        onEditTouch: () -> Unit = {},
         onOpenSettings: () -> Unit = {},
     ) {
         composeRule.setContent {
@@ -83,7 +96,6 @@ class ConsoleScreensTest {
                     onEq = onEq,
                     onScene = onScene,
                     onLdac = onLdac,
-                    onEditTouch = onEditTouch,
                     onOpenSettings = onOpenSettings,
                 )
             }
@@ -101,10 +113,14 @@ class ConsoleScreensTest {
             "scene_MUSIC", "scene_GAME", "scene_SPACE",
             "eq_CLASSIC", "eq_BASS", "eq_VOCAL", "eq_TREBLE",
             "ldac_OFF", "ldac_KHZ_44_48", "ldac_KHZ_96",
-            "touch_summary", "touch_edit_entry", "sync_label",
+            "sync_label",
         ).forEach { tag ->
             composeRule.onNodeWithTag(tag).assertExists()
         }
+        // 控制页不再包含触控摘要卡与编辑入口（旧标签已随旧页删除，这里按文案验证）
+        composeRule.onAllNodesWithText("触控").assertCountEquals(0)
+        composeRule.onAllNodesWithText("编辑").assertCountEquals(0)
+        composeRule.onAllNodesWithText("未设置").assertCountEquals(0)
         composeRule.onNodeWithTag("console_status_pill").assertTextContains("已连接")
         composeRule.onNodeWithTag("scene_MUSIC").assertIsSelected()
         composeRule.onNodeWithTag("scene_GAME").assertIsNotSelected()
@@ -117,7 +133,6 @@ class ConsoleScreensTest {
         composeRule.onNodeWithTag("battery_card").assertTextContains("充电盒")
         composeRule.onNodeWithTag("battery_card").assertTextContains("离线")
         composeRule.onNodeWithText("当前 深度降噪").assertExists()
-        composeRule.onNodeWithText("触控").assertExists()
         composeRule.onNodeWithTag("sync_label").assertTextEquals("已同步 12:30")
         composeRule.onNodeWithTag("sync_label").assertHasNoClickAction()
         composeRule.onAllNodesWithText("保存").assertCountEquals(0)
@@ -149,14 +164,12 @@ class ConsoleScreensTest {
         val eqClicks = mutableListOf<EqPreset>()
         val sceneClicks = mutableListOf<SceneMode>()
         val ldacClicks = mutableListOf<LdacOption>()
-        var editClicks = 0
         var settingsClicks = 0
         setConsole(
             onAnc = { ancClicks += it },
             onEq = { eqClicks += it },
             onScene = { sceneClicks += it },
             onLdac = { ldacClicks += it },
-            onEditTouch = { editClicks++ },
             onOpenSettings = { settingsClicks++ },
         )
 
@@ -164,21 +177,13 @@ class ConsoleScreensTest {
         composeRule.onNodeWithTag("scene_GAME").performClick()
         composeRule.onNodeWithTag("eq_BASS").performClick()
         composeRule.onNodeWithTag("ldac_KHZ_44_48").performClick()
-        composeRule.onNodeWithTag("touch_edit_entry").performClick()
         composeRule.onNodeWithTag("settings_entry").performClick()
 
         assertEquals(listOf(AncMode.AMBIENT), ancClicks)
         assertEquals(listOf(SceneMode.GAME), sceneClicks)
         assertEquals(listOf(EqPreset.BASS), eqClicks)
         assertEquals(listOf(LdacOption.KHZ_44_48), ldacClicks)
-        assertEquals(1, editClicks)
         assertEquals(1, settingsClicks)
-
-        // 触控摘要卡只读：不触发任何修改回调
-        composeRule.onNodeWithTag("touch_summary").assertHasNoClickAction()
-        composeRule.onNodeWithTag("touch_summary_LEFT").assertTextContains("轻触 2 下")
-        composeRule.onNodeWithTag("touch_summary_RIGHT").assertTextContains("唤醒手机语音助手")
-        assertEquals(1, editClicks)
     }
 
     @Test
@@ -186,7 +191,7 @@ class ConsoleScreensTest {
         setConsole(
             ConsoleUiState(
                 battery = null, anc = null, eq = null, ldac = null, scene = null,
-                touchValues = emptyMap(), busy = false, syncedAtLabel = null,
+                busy = false, syncedAtLabel = null,
             ),
         )
         composeRule.onNodeWithTag("battery_card").assertTextContains("—")
@@ -196,10 +201,8 @@ class ConsoleScreensTest {
         // 场景未读取时音效仍可点击，不显示锁定提示
         composeRule.onNodeWithTag("eq_CLASSIC").assertIsEnabled()
         composeRule.onNodeWithTag("eq_lock_notice").assertDoesNotExist()
-        // 触控摘要左右两列（合并语义）各 3 行均显示「未设置」
-        composeRule.onAllNodesWithText("未设置").assertCountEquals(2)
-        composeRule.onNodeWithTag("touch_summary_LEFT").assertTextContains("未设置")
-        composeRule.onNodeWithTag("touch_summary_RIGHT").assertTextContains("未设置")
+        // 控制页不再展示触控占位
+        composeRule.onAllNodesWithText("未设置").assertCountEquals(0)
         composeRule.onNodeWithTag("sync_label").assertTextEquals("尚未同步")
 
         composeRule.onNodeWithTag("anc_DEEP").assertIsNotSelected()
@@ -274,101 +277,415 @@ class ConsoleScreensTest {
         assertEquals(listOf(EqPreset.CLASSIC), eqClicks)
     }
 
-    // ---------- 触控编辑页 ----------
+    // ---------- 触控页（方案 A：双栏 + 降噪循环上下文卡 + 底部抽屉） ----------
 
-    private fun setTouchEdit(
-        initialSide: EarSide = EarSide.LEFT,
-        values: Map<String, TouchAction> = emptyMap(),
-        busy: Boolean = false,
-        ready: Boolean = true,
-        picks: MutableList<Triple<EarSide, TouchGesture, TouchAction>> = mutableListOf(),
-        backs: MutableList<Boolean> = mutableListOf(),
-    ): MutableState<EarSide> {
-        lateinit var sideState: MutableState<EarSide>
+    private val touchReadyState = TouchSettingsUiState(
+        values = sampleTouchValues,
+        busy = false,
+        ready = true,
+        syncedAtLabel = "12:30",
+    )
+
+    private fun setTouchSettings(
+        state: TouchSettingsUiState = touchReadyState,
+        initialContextKey: String? = null,
+        selections: MutableList<String> = mutableListOf(),
+        opens: MutableList<Pair<EarSide, TouchGesture>> = mutableListOf(),
+        ancSubPicks: MutableList<Triple<EarSide, TouchGesture, AncTouchOption>> = mutableListOf(),
+        settingsClicks: MutableList<Boolean> = mutableListOf(),
+    ): MutableState<String?> {
+        lateinit var contextState: MutableState<String?>
         composeRule.setContent {
-            sideState = remember { mutableStateOf(initialSide) }
+            contextState = remember { mutableStateOf(initialContextKey) }
             ConsoleTheme {
-                TouchEditScreen(
-                    side = sideState.value,
-                    values = values,
-                    busy = busy,
-                    ready = ready,
-                    onSide = { sideState.value = it },
-                    onPick = { s, g, a -> picks += Triple(s, g, a) },
-                    onBack = { backs += true },
+                TouchSettingsScreen(
+                    state = state,
+                    contextKey = contextState.value,
+                    onSelectContext = { key ->
+                        selections += key
+                        contextState.value = key
+                    },
+                    onOpenSheet = { side, gesture -> opens += side to gesture },
+                    onToggleAncSub = { side, gesture, option ->
+                        ancSubPicks += Triple(side, gesture, option)
+                    },
+                    onOpenSettings = { settingsClicks += true },
                 )
             }
         }
-        return sideState
+        return contextState
     }
 
     @Test
-    fun touchEdit_showsNineActionsPerGesture_andSwitchesSide() {
-        val picks = mutableListOf<Triple<EarSide, TouchGesture, TouchAction>>()
-        val backs = mutableListOf<Boolean>()
-        setTouchEdit(picks = picks, backs = backs)
+    fun touchSettings_showsDualColumnsReadbackValuesAndContextCard() {
+        val opens = mutableListOf<Pair<EarSide, TouchGesture>>()
+        val settingsClicks = mutableListOf<Boolean>()
+        setTouchSettings(opens = opens, settingsClicks = settingsClicks)
 
-        composeRule.onNodeWithTag("touch_side_LEFT").assertIsSelected()
-        composeRule.onNodeWithTag("touch_side_RIGHT").assertIsNotSelected()
-        composeRule.onNodeWithTag("touch_side_RIGHT").performClick()
-        composeRule.onNodeWithTag("touch_side_RIGHT").assertIsSelected()
+        composeRule.onNodeWithTag("touch_root").assertExists()
+        composeRule.onNodeWithTag("settings_entry").assertExists().performClick()
+        composeRule.onNodeWithTag("sync_label").assertTextEquals("已同步 12:30")
+        composeRule.onNodeWithTag("sync_label").assertHasNoClickAction()
+        assertEquals(listOf(true), settingsClicks)
 
-        // 切换耳侧不触发动作修改
-        assertTrue(picks.isEmpty())
+        // 左右耳双栏共 6 个字段，均展示设备回读值
+        composeRule.onNodeWithTag("touch_field_LEFT_DOUBLE_TAP")
+            .assertTextContains("降噪模式").assertTextContains("3/5")
+        composeRule.onNodeWithTag("touch_field_LEFT_TRIPLE_TAP").assertTextContains("播放/暂停")
+        composeRule.onNodeWithTag("touch_field_LEFT_LONG_PRESS").assertTextContains("下一曲")
+        composeRule.onNodeWithTag("touch_field_RIGHT_DOUBLE_TAP").assertTextContains("播放/暂停")
+        composeRule.onNodeWithTag("touch_field_RIGHT_TRIPLE_TAP").assertTextContains("唤醒手机语音助手")
+        composeRule.onNodeWithTag("touch_field_RIGHT_LONG_PRESS").assertTextContains("场景模式")
+        composeRule.onNodeWithTag("touch_field_LEFT_DOUBLE_TAP").performClick()
+        assertEquals(listOf(EarSide.LEFT to TouchGesture.DOUBLE_TAP), opens)
 
-        TouchGesture.entries.forEach { gesture ->
-            assertEquals(9, TouchAction.entries.size)
-            TouchAction.entries.forEach { action ->
-                composeRule.onNodeWithTag("touch_option_RIGHT_${gesture.name}_${action.name}").assertExists()
-            }
-            composeRule.onNodeWithTag("touch_group_${gesture.name}").assertExists()
-        }
-        // 每个动作文案在 3 个手势分组中各出现 1 次
-        TouchAction.entries.forEach { action ->
-            composeRule.onAllNodesWithText(action.label).assertCountEquals(3)
-        }
-        composeRule.onAllNodesWithText("当前 未设置").assertCountEquals(3)
-        composeRule.onNodeWithText("降噪模式 / 场景模式仅切换顶层动作，子项设置首版不提供。").assertExists()
+        // 页内降噪循环上下文卡：单降噪手势时默认聚焦左耳轻触 2 下，不显示切换器
+        composeRule.onNodeWithTag("touch_anc_context").assertExists()
+        composeRule.onNodeWithText("左耳 · 轻触 2 下 · 长按时循环").assertExists()
+        composeRule.onNodeWithTag("touch_anc_context_count").assertTextEquals("已选 3/5")
+        composeRule.onNodeWithTag("touch_anc_context_DEEP").assertIsOn()
+        composeRule.onNodeWithTag("touch_anc_context_COMFORT").assertIsOn()
+        composeRule.onNodeWithTag("touch_anc_context_WIND").assertIsOff()
+        composeRule.onNodeWithTag("touch_anc_context_AMBIENT").assertIsOff()
+        composeRule.onNodeWithTag("touch_anc_context_OFF").assertIsOn()
+        composeRule.onNodeWithTag("touch_anc_context_switch_LEFT:DOUBLE_TAP").assertDoesNotExist()
 
-        composeRule.onNodeWithTag("back_button").performClick()
-        assertEquals(listOf(true), backs)
+        // 触控小贴士
+        composeRule.onNodeWithText("触控小贴士").assertExists()
+        composeRule.onNodeWithText("点按任一动作字段即可更换，选中后立即写入耳机。").assertExists()
+        composeRule.onNodeWithText("降噪循环可自由勾选 1~5 项，取消最后一项会被拦截。").assertExists()
+        composeRule.onNodeWithText("修改以耳机回读为准，失败或超时保留原值。").assertExists()
     }
 
     @Test
-    fun touchEdit_selectionDispatchesTriple_andBusyOrNotReadyDisables() {
-        val picks = mutableListOf<Triple<EarSide, TouchGesture, TouchAction>>()
-        setTouchEdit(
-            values = mapOf("${EarSide.LEFT}:${TouchGesture.DOUBLE_TAP}" to TouchAction.NONE),
-            picks = picks,
-        )
-        composeRule.onNodeWithTag("touch_option_LEFT_DOUBLE_TAP_NONE").assertIsSelected()
-        composeRule.onNodeWithTag("touch_option_LEFT_DOUBLE_TAP_PLAY_PAUSE").performClick()
+    fun touchSettings_ancMaskUnknown_hidesBadgeAndShowsUnreadCount() {
+        val values = sampleTouchValues + (
+            "${EarSide.LEFT}:${TouchGesture.DOUBLE_TAP}" to TouchSetting(TouchAction.ANC_MODE, null)
+            )
+        setTouchSettings(state = touchReadyState.copy(values = values))
+
+        composeRule.onNodeWithTag("touch_field_LEFT_DOUBLE_TAP").assertTextEquals("降噪模式")
+        composeRule.onNodeWithTag("touch_anc_context_count").assertTextEquals("未读取")
+        AncTouchOption.entries.forEach { option ->
+            composeRule.onNodeWithTag("touch_anc_context_${option.name}").assertIsOff()
+        }
+    }
+
+    @Test
+    fun touchSettings_unsetField_showsPlaceholderWithoutAffectingOthers() {
+        val values = sampleTouchValues - "${EarSide.LEFT}:${TouchGesture.LONG_PRESS}"
+        val opens = mutableListOf<Pair<EarSide, TouchGesture>>()
+        setTouchSettings(state = touchReadyState.copy(values = values), opens = opens)
+
+        composeRule.onNodeWithTag("touch_field_LEFT_LONG_PRESS")
+            .assertTextEquals("未设置")
+            .assertIsEnabled()
+            .performClick()
+        composeRule.onAllNodesWithText("未设置").assertCountEquals(1)
+        composeRule.onNodeWithTag("touch_field_LEFT_TRIPLE_TAP").assertTextContains("播放/暂停")
+        composeRule.onNodeWithTag("touch_anc_context").assertExists()
+        assertEquals(listOf(EarSide.LEFT to TouchGesture.LONG_PRESS), opens)
+    }
+
+    @Test
+    fun touchSettings_noAncGesture_hidesContextCardAndTipsRemain() {
+        val nonAncValues = sampleTouchValues.mapValues { TouchSetting(TouchAction.PLAY_PAUSE) }
+        setTouchSettings(state = touchReadyState.copy(values = nonAncValues))
+
+        composeRule.onNodeWithTag("touch_anc_context").assertDoesNotExist()
+        composeRule.onAllNodesWithText("未设置").assertCountEquals(0)
+        composeRule.onNodeWithText("触控小贴士").assertExists()
+        composeRule.onNodeWithTag("touch_anc_context_DEEP").assertDoesNotExist()
+    }
+
+    @Test
+    fun touchSettings_contextChip_dispatchesCorrectTriple() {
+        val ancSubPicks = mutableListOf<Triple<EarSide, TouchGesture, AncTouchOption>>()
+        setTouchSettings(ancSubPicks = ancSubPicks)
+
+        composeRule.onNodeWithTag("touch_anc_context_WIND").assertIsOff().assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("touch_anc_context_OFF").assertIsOn().performClick()
         assertEquals(
-            listOf(Triple(EarSide.LEFT, TouchGesture.DOUBLE_TAP, TouchAction.PLAY_PAUSE)),
-            picks,
+            listOf(
+                Triple(EarSide.LEFT, TouchGesture.DOUBLE_TAP, AncTouchOption.WIND),
+                Triple(EarSide.LEFT, TouchGesture.DOUBLE_TAP, AncTouchOption.OFF),
+            ),
+            ancSubPicks,
         )
     }
 
     @Test
-    fun touchEdit_busy_disablesOptionsButAllowsBack() {
-        val picks = mutableListOf<Triple<EarSide, TouchGesture, TouchAction>>()
-        val backs = mutableListOf<Boolean>()
-        setTouchEdit(busy = true, picks = picks, backs = backs)
-        composeRule.onNodeWithTag("touch_option_LEFT_DOUBLE_TAP_PLAY_PAUSE").assertIsNotEnabled()
-        composeRule.onNodeWithTag("touch_option_LEFT_DOUBLE_TAP_PLAY_PAUSE").performClick()
-        composeRule.onNodeWithTag("touch_side_RIGHT").assertIsNotEnabled()
-        assertTrue(picks.isEmpty())
-        composeRule.onNodeWithTag("back_button").performClick()
-        assertEquals(listOf(true), backs)
+    fun touchSettings_cancelLastAncChip_stillDispatchesForViewModelGuard() {
+        val ancSubPicks = mutableListOf<Triple<EarSide, TouchGesture, AncTouchOption>>()
+        val values = sampleTouchValues + (
+            "${EarSide.LEFT}:${TouchGesture.DOUBLE_TAP}" to TouchSetting(TouchAction.ANC_MODE, 0x01)
+            )
+        setTouchSettings(state = touchReadyState.copy(values = values), ancSubPicks = ancSubPicks)
+
+        composeRule.onNodeWithTag("touch_anc_context_count").assertTextEquals("已选 1/5")
+        composeRule.onNodeWithTag("touch_anc_context_DEEP").assertIsOn().performClick()
+        assertEquals(
+            listOf(Triple(EarSide.LEFT, TouchGesture.DOUBLE_TAP, AncTouchOption.DEEP)),
+            ancSubPicks,
+        )
     }
 
     @Test
-    fun touchEdit_notReady_disablesOptions() {
-        val picks = mutableListOf<Triple<EarSide, TouchGesture, TouchAction>>()
-        setTouchEdit(ready = false, picks = picks)
-        composeRule.onNodeWithTag("touch_option_LEFT_TRIPLE_TAP_NEXT").assertIsNotEnabled()
-        composeRule.onNodeWithTag("touch_option_LEFT_TRIPLE_TAP_NEXT").performClick()
+    fun touchSettings_allFiveAncChipsSelected_supported() {
+        val values = sampleTouchValues + (
+            "${EarSide.LEFT}:${TouchGesture.DOUBLE_TAP}" to TouchSetting(TouchAction.ANC_MODE, 0x1F)
+            )
+        setTouchSettings(state = touchReadyState.copy(values = values))
+
+        composeRule.onNodeWithTag("touch_anc_context_count").assertTextEquals("已选 5/5")
+        AncTouchOption.entries.forEach { option ->
+            composeRule.onNodeWithTag("touch_anc_context_${option.name}").assertIsOn()
+        }
+    }
+
+    @Test
+    fun touchSettings_dualAnc_switcherOnlyChangesContextAndShowsCorrespondingMask() {
+        val values = sampleTouchValues + (
+            "${EarSide.RIGHT}:${TouchGesture.LONG_PRESS}" to TouchSetting(TouchAction.ANC_MODE, 0x11)
+            )
+        val selections = mutableListOf<String>()
+        val ancSubPicks = mutableListOf<Triple<EarSide, TouchGesture, AncTouchOption>>()
+        setTouchSettings(
+            state = touchReadyState.copy(values = values),
+            selections = selections,
+            ancSubPicks = ancSubPicks,
+        )
+
+        composeRule.onNodeWithTag("touch_anc_context_switch_LEFT:DOUBLE_TAP").assertIsSelected()
+        composeRule.onNodeWithTag("touch_anc_context_switch_RIGHT:LONG_PRESS")
+            .assertIsNotSelected()
+            .performClick()
+        assertEquals(listOf("RIGHT:LONG_PRESS"), selections)
+        assertTrue(ancSubPicks.isEmpty())
+
+        composeRule.onNodeWithTag("touch_anc_context_switch_RIGHT:LONG_PRESS").assertIsSelected()
+        composeRule.onNodeWithTag("touch_anc_context_count").assertTextEquals("已选 2/5")
+        composeRule.onNodeWithTag("touch_anc_context_DEEP").assertIsOn()
+        composeRule.onNodeWithTag("touch_anc_context_COMFORT").assertIsOff()
+        composeRule.onNodeWithTag("touch_anc_context_WIND").assertIsOff()
+        composeRule.onNodeWithTag("touch_anc_context_AMBIENT").assertIsOff()
+        composeRule.onNodeWithTag("touch_anc_context_OFF").assertIsOn()
+        composeRule.onNodeWithText("右耳 · 长按 · 长按时循环").assertExists()
+
+        // 切换后的 chip 回传右耳长按的三元组
+        composeRule.onNodeWithTag("touch_anc_context_COMFORT").performClick()
+        assertEquals(
+            listOf(Triple(EarSide.RIGHT, TouchGesture.LONG_PRESS, AncTouchOption.COMFORT)),
+            ancSubPicks,
+        )
+    }
+
+    @Test
+    fun touchSettings_busy_disablesFieldsChipsAndSwitcherAndBlocksCallbacks() {
+        val opens = mutableListOf<Pair<EarSide, TouchGesture>>()
+        val selections = mutableListOf<String>()
+        val ancSubPicks = mutableListOf<Triple<EarSide, TouchGesture, AncTouchOption>>()
+        val dualValues = sampleTouchValues + (
+            "${EarSide.RIGHT}:${TouchGesture.LONG_PRESS}" to TouchSetting(TouchAction.ANC_MODE, 0x11)
+            )
+        setTouchSettings(
+            state = touchReadyState.copy(values = dualValues, busy = true),
+            selections = selections,
+            opens = opens,
+            ancSubPicks = ancSubPicks,
+        )
+
+        composeRule.onNodeWithTag("touch_field_LEFT_DOUBLE_TAP").assertIsNotEnabled().performClick()
+        composeRule.onNodeWithTag("touch_field_RIGHT_TRIPLE_TAP").assertIsNotEnabled()
+        composeRule.onNodeWithTag("touch_anc_context_WIND").assertIsNotEnabled().performClick()
+        composeRule.onNodeWithTag("touch_anc_context_switch_RIGHT:LONG_PRESS")
+            .assertIsNotEnabled()
+            .performClick()
+        assertTrue(opens.isEmpty())
+        assertTrue(selections.isEmpty())
+        assertTrue(ancSubPicks.isEmpty())
+    }
+
+    @Test
+    fun touchSettings_notReady_disablesFieldsAndChipsAndBlocksCallbacks() {
+        val opens = mutableListOf<Pair<EarSide, TouchGesture>>()
+        val ancSubPicks = mutableListOf<Triple<EarSide, TouchGesture, AncTouchOption>>()
+        setTouchSettings(
+            state = touchReadyState.copy(ready = false),
+            opens = opens,
+            ancSubPicks = ancSubPicks,
+        )
+
+        composeRule.onNodeWithTag("touch_field_LEFT_TRIPLE_TAP").assertIsNotEnabled().performClick()
+        composeRule.onNodeWithTag("touch_anc_context_DEEP").assertIsNotEnabled().performClick()
+        assertTrue(opens.isEmpty())
+        assertTrue(ancSubPicks.isEmpty())
+    }
+
+    @Test
+    fun touchSettings_narrowWidth_keepsLongActionLabelText() {
+        composeRule.setContent {
+            ConsoleTheme {
+                Box(modifier = Modifier.width(360.dp)) {
+                    TouchSettingsScreen(
+                        state = touchReadyState,
+                        contextKey = null,
+                        onSelectContext = {},
+                        onOpenSheet = { _, _ -> },
+                        onToggleAncSub = { _, _, _ -> },
+                        onOpenSettings = {},
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("touch_field_RIGHT_TRIPLE_TAP")
+            .assertTextContains("唤醒手机语音助手")
+        composeRule.onNodeWithTag("touch_field_LEFT_DOUBLE_TAP").assertTextContains("降噪模式")
+        composeRule.onNodeWithTag("touch_anc_context").assertExists()
+    }
+
+    // ---------- 底部动作抽屉（3×3 九宫格） ----------
+
+    private fun setTouchSheet(
+        current: TouchSetting?,
+        enabled: Boolean = true,
+        target: TouchActionSheetTarget = TouchActionSheetTarget(EarSide.LEFT, TouchGesture.DOUBLE_TAP),
+        picks: MutableList<TouchAction> = mutableListOf(),
+        ancSubPicks: MutableList<AncTouchOption> = mutableListOf(),
+        dismisses: MutableList<Boolean> = mutableListOf(),
+    ) {
+        composeRule.setContent {
+            ConsoleTheme {
+                TouchActionSheet(
+                    target = target,
+                    current = current,
+                    enabled = enabled,
+                    onPick = { picks += it },
+                    onToggleAncSub = { ancSubPicks += it },
+                    onDismiss = { dismisses += true },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun touchSheet_showsNineActionsHighlightsAncAndDispatches() {
+        val picks = mutableListOf<TouchAction>()
+        val ancSubPicks = mutableListOf<AncTouchOption>()
+        setTouchSheet(current = TouchSetting(TouchAction.ANC_MODE, 0x13), picks = picks, ancSubPicks = ancSubPicks)
+
+        composeRule.onNodeWithTag("touch_sheet").assertExists()
+        composeRule.onNodeWithTag("touch_sheet_title").assertTextEquals("选择动作")
+        TouchAction.entries.forEach { action ->
+            composeRule.onNodeWithTag("touch_sheet_action_${action.name}").assertExists()
+        }
+        composeRule.onNodeWithTag("touch_sheet_action_ANC_MODE").assertIsSelected()
+        composeRule.onNodeWithTag("touch_sheet_action_PLAY_PAUSE").assertIsNotSelected()
+
+        // 点未选中动作触发 onPick；点已选中动作不重复触发
+        composeRule.onNodeWithTag("touch_sheet_action_PLAY_PAUSE").performClick()
+        composeRule.onNodeWithTag("touch_sheet_action_ANC_MODE").performClick()
+        assertEquals(listOf(TouchAction.PLAY_PAUSE), picks)
+
+        // 当前为降噪模式：展开子项区，3/5，chips 可点
+        composeRule.onNodeWithTag("touch_sheet_anc_panel").assertExists()
+        composeRule.onNodeWithTag("touch_sheet_anc_count").assertTextEquals("已选 3/5")
+        composeRule.onNodeWithTag("touch_sheet_anc_DEEP").assertIsOn()
+        composeRule.onNodeWithTag("touch_sheet_anc_COMFORT").assertIsOn()
+        composeRule.onNodeWithTag("touch_sheet_anc_WIND").assertIsOff().performClick()
+        composeRule.onNodeWithTag("touch_sheet_anc_AMBIENT").assertIsOff()
+        composeRule.onNodeWithTag("touch_sheet_anc_OFF").assertIsOn()
+        assertEquals(listOf(AncTouchOption.WIND), ancSubPicks)
+    }
+
+    @Test
+    fun touchSheet_nonAncCurrent_hidesAncPanel() {
+        setTouchSheet(current = TouchSetting(TouchAction.SCENE_MODE))
+
+        composeRule.onNodeWithTag("touch_sheet_action_SCENE_MODE").assertIsSelected()
+        composeRule.onNodeWithTag("touch_sheet_anc_panel").assertDoesNotExist()
+        composeRule.onNodeWithTag("touch_sheet_anc_DEEP").assertDoesNotExist()
+        composeRule.onNodeWithText("降噪循环").assertDoesNotExist()
+    }
+
+    @Test
+    fun touchSheet_unsetCurrent_hasNoPreselectionAndAllNineActionsClickable() {
+        val picks = mutableListOf<TouchAction>()
+        setTouchSheet(current = null, picks = picks)
+
+        TouchAction.entries.forEach { action ->
+            composeRule.onNodeWithTag("touch_sheet_action_${action.name}")
+                .assertIsNotSelected()
+                .assertIsEnabled()
+        }
+        composeRule.onNodeWithTag("touch_sheet_anc_panel").assertDoesNotExist()
+        composeRule.onNodeWithTag("touch_sheet_action_NEXT").performClick()
+        assertEquals(listOf(TouchAction.NEXT), picks)
+    }
+
+    @Test
+    fun touchSheet_disabled_disablesActionsAndChipsButAllowsCloseAndDone() {
+        val picks = mutableListOf<TouchAction>()
+        val ancSubPicks = mutableListOf<AncTouchOption>()
+        val dismisses = mutableListOf<Boolean>()
+        setTouchSheet(
+            current = TouchSetting(TouchAction.ANC_MODE, 0x13),
+            enabled = false,
+            picks = picks,
+            ancSubPicks = ancSubPicks,
+            dismisses = dismisses,
+        )
+
+        composeRule.onNodeWithTag("touch_sheet_action_PLAY_PAUSE").assertIsNotEnabled().performClick()
+        composeRule.onNodeWithTag("touch_sheet_anc_WIND").assertIsNotEnabled().performClick()
         assertTrue(picks.isEmpty())
+        assertTrue(ancSubPicks.isEmpty())
+
+        composeRule.onNodeWithTag("touch_sheet_close").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("touch_sheet_done").assertIsEnabled().performClick()
+        assertEquals(listOf(true, true), dismisses)
+        assertTrue(picks.isEmpty())
+        assertTrue(ancSubPicks.isEmpty())
+    }
+
+    @Test
+    fun touchSheet_closeAndDoneDismissWithoutSendingActions() {
+        val picks = mutableListOf<TouchAction>()
+        val ancSubPicks = mutableListOf<AncTouchOption>()
+        val dismisses = mutableListOf<Boolean>()
+        setTouchSheet(
+            current = TouchSetting(TouchAction.ANC_MODE, 0x13),
+            picks = picks,
+            ancSubPicks = ancSubPicks,
+            dismisses = dismisses,
+        )
+
+        composeRule.onNodeWithTag("touch_sheet_close").performClick()
+        composeRule.onNodeWithTag("touch_sheet_done").performClick()
+        assertEquals(listOf(true, true), dismisses)
+        assertTrue(picks.isEmpty())
+        assertTrue(ancSubPicks.isEmpty())
+    }
+
+    @Test
+    fun touchSheetOverlay_scrimDismissesAndShowsSheet() {
+        var dismisses = 0
+        composeRule.setContent {
+            ConsoleTheme {
+                TouchActionSheetOverlay(
+                    target = TouchActionSheetTarget(EarSide.LEFT, TouchGesture.LONG_PRESS),
+                    current = TouchSetting(TouchAction.NEXT),
+                    enabled = true,
+                    onPick = {},
+                    onToggleAncSub = {},
+                    onDismiss = { dismisses++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("touch_sheet").assertExists()
+        composeRule.onNodeWithTag("touch_sheet_scrim").performTouchInput { click(Offset(12f, 12f)) }
+        assertEquals(1, dismisses)
     }
 
     // ---------- 设置页 ----------
