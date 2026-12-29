@@ -12,9 +12,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -133,10 +135,22 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-private fun snackbarBottomPadding(ready: Boolean, showSettings: Boolean, sheetOpen: Boolean): Dp = when {
-    !ready || showSettings -> 8.dp
-    sheetOpen -> 84.dp
-    else -> 76.dp
+/**
+ * 根级 Snackbar 的底部间距（不含系统导航栏 inset）：底栏自身已吸收导航区并向上占 67dp，
+ * 就绪无抽屉时留 8dp 间隙（67 + 8 = 75dp）；调用方再叠加系统导航栏 inset。
+ */
+private fun snackbarBottomPadding(
+    ready: Boolean,
+    showSettings: Boolean,
+    sheetOpen: Boolean,
+    navigationBarInset: Dp,
+): Dp {
+    val base = when {
+        !ready || showSettings -> 8.dp
+        sheetOpen -> 84.dp
+        else -> 75.dp
+    }
+    return base + navigationBarInset
 }
 
 /**
@@ -215,14 +229,14 @@ fun ConsoleApp(viewModel: AppViewModel) {
         viewModel.onPermissionResult(granted)
     }
     val syncedAtLabel = syncedAt?.let { formatSyncedAt(it) }
+    val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     ConsoleTheme {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(ConsoleTokens.Bg)
-                .statusBarsPadding()
-                .navigationBarsPadding(),
+                .statusBarsPadding(),
         ) {
             when {
                 showSettings -> SettingsScreen(
@@ -315,6 +329,7 @@ fun ConsoleApp(viewModel: AppViewModel) {
                             ready = ready,
                             showSettings = showSettings,
                             sheetOpen = sheetKey != null,
+                            navigationBarInset = navigationBarInset,
                         ),
                     ),
             ) { data ->

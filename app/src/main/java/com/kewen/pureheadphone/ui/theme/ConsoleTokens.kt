@@ -58,8 +58,16 @@ object ConsoleDimens {
     val PrimaryButtonHeight = 52.dp
     val PrimaryButtonRadius = 16.dp
     val TouchTarget = 48.dp
-    val TabBarHeight = 68.dp
-    val TabItemHeight = 48.dp
+    /** 底栏在系统导航区之上的总高（1dp 分隔线 + 66dp 行）。 */
+    val TabBarHeight = 67.dp
+    val TabBarTopPadding = 6.dp
+    val TabBarHorizontalPadding = 16.dp
+    val TabItemHeight = 60.dp
+    val TabItemSpacing = 8.dp
+    val TabItemRadius = 30.dp
+    val TabIconSize = 22.dp
+    val TabIconLabelGap = 2.dp
+    val TabElevation = 6.dp
     val TouchFieldHeight = 56.dp
     val SheetRadius = 28.dp
     val SheetTileHeight = 52.dp
@@ -83,6 +91,7 @@ object ConsoleTextStyles {
     val SmallLabel = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ConsoleTokens.TextMuted)
     val Footer = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.Normal, color = ConsoleTokens.Offline, letterSpacing = 0.4.sp)
     val Pill = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    val TabLabel = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
     val Button = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ConsoleTokens.OnInk)
     val TileLabel = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
     val OptionLabel = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)

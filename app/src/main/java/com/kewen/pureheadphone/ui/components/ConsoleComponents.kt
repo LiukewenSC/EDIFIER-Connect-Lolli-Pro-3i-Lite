@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -125,7 +129,10 @@ fun SyncFooter(
     }
 }
 
-/** 就绪态底部双 Tab 栏（「控制 / 触控」），固定不随页面滚动。 */
+/**
+ * 就绪态底部双 Tab 栏（「控制 / 触控」），固定不随页面滚动。
+ * 白底延伸到系统导航栏区域；选中 Tab 为覆盖整个 Tab 单元的墨黑全圆角胶囊（图标在上、文字在下）。
+ */
 @Composable
 fun ConsoleTabBar(
     selectedTab: ConsoleTab,
@@ -143,10 +150,14 @@ fun ConsoleTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(ConsoleDimens.TabBarHeight - 1.dp)
-                .padding(horizontal = 18.dp)
+                .padding(
+                    start = ConsoleDimens.TabBarHorizontalPadding,
+                    end = ConsoleDimens.TabBarHorizontalPadding,
+                    top = ConsoleDimens.TabBarTopPadding,
+                )
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ConsoleDimens.TabItemSpacing),
+            verticalAlignment = Alignment.Top,
         ) {
             ConsoleTabItem(
                 label = "控制",
@@ -167,6 +178,11 @@ fun ConsoleTabBar(
                     .testTag("console_tab_touch"),
             )
         }
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsBottomHeight(WindowInsets.navigationBars),
+        )
     }
 }
 
@@ -178,46 +194,41 @@ private fun ConsoleTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    Row(
+    val shape = RoundedCornerShape(ConsoleDimens.TabItemRadius)
+    val contentColor = if (selected) ConsoleTokens.OnInk else ConsoleTokens.TextMuted
+    val iconTint = if (selected) ConsoleTokens.AccentIndicator else ConsoleTokens.TextMuted
+    Column(
         modifier = modifier
             .height(ConsoleDimens.TabItemHeight)
+            .then(
+                if (selected) {
+                    Modifier.shadow(elevation = ConsoleDimens.TabElevation, shape = shape, clip = false)
+                } else {
+                    Modifier
+                },
+            )
             .clip(shape)
             .background(if (selected) ConsoleTokens.Text else Color.Transparent, shape)
             .selectable(
                 selected = selected,
                 role = Role.Tab,
                 onClick = onClick,
-            )
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (selected) ConsoleTokens.OnInk else ConsoleTokens.TextSecondary,
-            modifier = Modifier.size(17.dp),
+            tint = iconTint,
+            modifier = Modifier.size(ConsoleDimens.TabIconSize),
         )
-        Spacer(Modifier.width(7.dp))
+        Spacer(Modifier.height(ConsoleDimens.TabIconLabelGap))
         Text(
             text = label,
-            style = ConsoleTextStyles.Pill.copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (selected) ConsoleTokens.OnInk else ConsoleTokens.TextSecondary,
-            ),
+            style = ConsoleTextStyles.TabLabel.copy(color = contentColor),
             maxLines = 1,
         )
-        if (selected) {
-            Spacer(Modifier.width(7.dp))
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(ConsoleTokens.AccentIndicator),
-            )
-        }
     }
 }
 

@@ -5,16 +5,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kewen.pureheadphone.protocol.AncMode
 import com.kewen.pureheadphone.protocol.AncTouchOption
@@ -125,8 +128,14 @@ class ConsoleHomeTest {
         composeRule.onNodeWithTag("console_root").assertExists()
         composeRule.onNodeWithTag("touch_root").assertDoesNotExist()
         composeRule.onNodeWithTag("console_tabbar").assertExists()
-        composeRule.onNodeWithTag("console_tab_control").assertIsSelected()
-        composeRule.onNodeWithTag("console_tab_touch").assertIsNotSelected()
+        composeRule.onNodeWithTag("console_tab_control")
+            .assertIsSelected()
+            .assertHeightIsAtLeast(60.dp)
+            .assertWidthIsAtLeast(48.dp)
+        composeRule.onNodeWithTag("console_tab_touch")
+            .assertIsNotSelected()
+            .assertHeightIsAtLeast(60.dp)
+            .assertWidthIsAtLeast(48.dp)
 
         composeRule.onNodeWithTag("console_tab_touch").performClick()
         composeRule.onNodeWithTag("touch_root").assertExists()
@@ -234,7 +243,13 @@ class ConsoleHomeTest {
 
         composeRule.onNodeWithText("控制").assertExists()
         composeRule.onNodeWithText("触控").assertExists()
-        composeRule.onNodeWithTag("console_tab_control").assertIsNotSelected().performClick()
+        composeRule.onNodeWithTag("console_tab_touch")
+            .assertIsSelected()
+            .assertHeightIsAtLeast(60.dp)
+        composeRule.onNodeWithTag("console_tab_control")
+            .assertIsNotSelected()
+            .assertHeightIsAtLeast(60.dp)
+            .performClick()
         composeRule.onNodeWithTag("console_tab_touch").assertIsSelected()
         assertEquals(listOf(ConsoleTab.Control), selections)
     }

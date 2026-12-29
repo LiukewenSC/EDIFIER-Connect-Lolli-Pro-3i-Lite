@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -157,6 +158,7 @@ fun TouchActionSheet(
             .shadow(elevation = 24.dp, shape = shape, clip = false)
             .clip(shape)
             .background(ConsoleTokens.Surface, shape)
+            .navigationBarsPadding()
             .pointerInput(Unit) { detectTapGestures(onTap = { }) }
             .semantics { paneTitle = "选择动作" }
             .testTag("touch_sheet")

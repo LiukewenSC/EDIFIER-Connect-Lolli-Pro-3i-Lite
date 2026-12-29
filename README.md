@@ -9,16 +9,16 @@
 
 | 控制页（第一页） | 触控页（第二页 · 方案 A） |
 |---|---|
-| ![控制页](docs/captures/c2-two-page-touch-ui/01-control.png) | ![触控页](docs/captures/c2-two-page-touch-ui/02-touch.png) |
-| **3×3 底部动作抽屉（降噪模式）** | **双耳均为降噪模式时切换上下文** |
-| ![动作抽屉](docs/captures/c2-two-page-touch-ui/03-touch-sheet-anc.png) | ![双耳降噪上下文切换](docs/captures/c2-two-page-touch-ui/05-touch-dual-anc-right.png) |
+| ![控制页](docs/captures/tabbar-nav-redesign/01-control.png) | ![触控页](docs/captures/tabbar-nav-redesign/02-touch.png) |
+| **3×3 底部动作抽屉（降噪模式）** | **360dp + 1.3 倍字体（底部双 Tab）** |
+| ![动作抽屉](docs/captures/tabbar-nav-redesign/03-touch-sheet.png) | ![360dp 大字体](docs/captures/tabbar-nav-redesign/04-control-360-font130.png) |
 
-> 更多截图（场景模式抽屉、busy + 失败 Snackbar、360dp + 1.3 倍字体、真实 APK 落地页）与验证记录见 [`docs/verification-c2-two-page-touch-ui.md`](docs/verification-c2-two-page-touch-ui.md) 与 [`docs/captures/c2-two-page-touch-ui/`](docs/captures/c2-two-page-touch-ui/)。历史 C1 记录见 [`docs/verification-c1-console-ui.md`](docs/verification-c1-console-ui.md) 与 [`docs/captures/c1-console-ui/`](docs/captures/c1-console-ui/)。
+> 更多截图（落地页 / 设置页底部 inset、Snackbar 位置）与底部双 Tab 重做验证记录见 [`docs/verification-tabbar-nav-redesign.md`](docs/verification-tabbar-nav-redesign.md) 与 [`docs/captures/tabbar-nav-redesign/`](docs/captures/tabbar-nav-redesign/)。历史 C2 两页化截图 / 验证见 [`docs/verification-c2-two-page-touch-ui.md`](docs/verification-c2-two-page-touch-ui.md) 与 [`docs/captures/c2-two-page-touch-ui/`](docs/captures/c2-two-page-touch-ui/)；C1 记录见 [`docs/verification-c1-console-ui.md`](docs/verification-c1-console-ui.md) 与 [`docs/captures/c1-console-ui/`](docs/captures/c1-console-ui/)。
 
 ## 功能
 
 - **连接管理**：只连接系统蓝牙中已配对的 `EDIFIER Lolli Pro 3i`（不做扫描）；**进入应用时自动尝试连接一次**（仅冷启动入口触发，从后台切回不重复尝试），SPP/RFCOMM 连接 → D8 握手校验 → 就绪，成功直达控制台，失败才回落到连接落地页（未连接 / 连接中 / D8 校验中 / 失败 / 权限被拒 / 自动重连等状态，可重试）；断连自动重连（有限次）。按 Home、切换 App、锁屏时保持后台运行，不主动断开。
-- **两页控制台（方案 A）**：底部「控制 / 触控」双 Tab，延续暖白底 + 白卡 + 墨黑选中 + 信号橙点缀；就绪后默认进入「控制」。
+- **两页控制台（方案 A）**：底部「控制 / 触控」双 Tab（图标在上文字在下，选中为覆盖整个 Tab 单元的墨黑全圆角大胶囊 + 橙色图标，白底延伸到系统导航区），延续暖白底 + 白卡 + 墨黑选中 + 信号橙点缀；就绪后默认进入「控制」。
   - **第一页「控制」**：顶栏（设备名 / 已连接胶囊 / 设置齿轮）、三列电量、降噪 5 档、场景模式 3 段、音效 4 预设、LDAC 3 段与底部「已同步 HH:mm」。触控摘要与编辑入口已移出首页，5 个控制区在 412×915 内完整可见（更小屏幕 / 大字体可纵向滚动）。
   - **第二页「触控」**：顶栏标题「触控设置」，左右耳双栏卡片各含「轻触 2 下 / 轻触 3 下 / 长按」3 个字段，直接显示 240 回读的当前动作；当前动作为「降噪模式」且已读到子项位图时带 `n/5` 计数徽标；未回读的手势显示灰字「未设置」。
   - **3×3 底部动作抽屉**：点按任一动作字段从底部弹出，按 3×3 九宫格一次展示 9 个实测动作（无功能、播放/暂停、上一曲、下一曲、音量加、音量减、降噪模式、场景模式、唤醒手机语音助手），当前动作墨黑高亮；选中后下发并以设备回读为准更新，点已选动作不重复下发；可通过「完成」、关闭按钮或点空白处收起。
@@ -119,7 +119,8 @@ Windows 下将 `./gradlew` 换成 `gradlew.bat`。
 ## 测试与验证
 
 - JVM 单测 **74 项**（协议帧/命令解析/状态机/会话取消关闭与同步关闭/快照归约/同步时间格式化/manifest 权限审计/触控模型/返回键策略含顶层确认退出）。
-- 仪器测试 **42 项**（落地页各状态与自动连接 busy 进度态/退出确认框/控制页各状态与联动/触控页双栏与降噪上下文卡/3×3 动作抽屉/busy 与未设置/双 Tab 壳层与抽屉/设置/禁区文案），最终完整回归在 OnePlus NE2210（Android 16）真机通过（2026-12-29，42/42）；`AppShellUiTest` 对冷启动结果同时兼容「就绪进入控制台」与「回落落地页」两种分支。测试不依赖连接耳机，使用状态驱动的 Compose UI 用例覆盖就绪态两页。
+- 仪器测试 **42 项**（落地页各状态与自动连接 busy 进度态/退出确认框/控制页各状态与联动/触控页双栏与降噪上下文卡/3×3 动作抽屉/busy 与未设置/双 Tab 壳层与抽屉/设置/禁区文案），最终完整回归在 OnePlus NE2210（Android 16，360dp 宽 / 手势导航）真机通过（2026-12-29，42/42）；`AppShellUiTest` 对冷启动结果同时兼容「就绪进入控制台」与「回落落地页」两种分支；`ConsoleHomeTest` 额外断言底部 Tab 节点高度 ≥ 60dp、宽度 ≥ 48dp。测试不依赖连接耳机，使用状态驱动的 Compose UI 用例覆盖就绪态两页。
+- **底部双 Tab 视觉重做（方案 A + 整格大胶囊）**：图标在上文字在下的等宽双 Tab，选中为覆盖整个 Tab 单元的墨黑全圆角胶囊（60dp 高 / 30dp 圆角 / 轻阴影 + 橙色图标），白底延伸至系统导航区；同时把底部导航栏 inset 下沉到落地页 / 设置页 / 动作抽屉 / Snackbar。实现与验证（含 7 张真机截图、360dp + 1.3 倍字体与系统栏 inset 检查）见 [`docs/verification-tabbar-nav-redesign.md`](docs/verification-tabbar-nav-redesign.md) 与 [`docs/captures/tabbar-nav-redesign/`](docs/captures/tabbar-nav-redesign/)。本轮未改动协议 / ViewModel。
 - **进入自动连接与退出确认**：实现与真机冒烟记录见 [`docs/verification-auto-connect-exit-confirm.md`](docs/verification-auto-connect-exit-confirm.md)（冷启动自动连接直达控制台、蓝牙关闭/SPP 失败回落落地页并可重试、顶层返回确认取消/退出、退出释放 RFCOMM 且任务移出最近任务、Home 后台保持连接与自动重连）。
 - **C2 两页化与方案 A 触控页**：实现与验证记录（含 8 张截图与真机 / 模拟器说明）见 [`docs/verification-c2-two-page-touch-ui.md`](docs/verification-c2-two-page-touch-ui.md) 与 [`docs/captures/c2-two-page-touch-ui/`](docs/captures/c2-two-page-touch-ui/)。本轮未改动协议 / ViewModel，真实 Lolli Pro 3i 硬件端到端链路（连接、240 回读、241 实际写入）未在 C2 轮次重新走查，交付前建议带耳机补做一次冒烟（说明见验证文档 §5）。
 - **C1 时期真机端到端验证**（连接、D8、电量、降噪、场景模式、音效联动、LDAC 重连回读、触控回读 / 降噪子项、设置刷新/断开/重连、断连自动重连）与缺陷修复记录见 [`docs/verification-c1-console-ui.md`](docs/verification-c1-console-ui.md) 与 [`docs/captures/c1-console-ui/`](docs/captures/c1-console-ui/)。
@@ -128,9 +129,10 @@ Windows 下将 `./gradlew` 换成 `gradlew.bat`。
 ## 设计资料
 
 - **当前界面（C2 方案 A）设计稿**：[`docs/mockups/touch-redesign.html`](docs/mockups/touch-redesign.html)（「控制 / 触控」双 Tab、左右耳双栏、3×3 底部抽屉、降噪循环上下文卡）；实现验证记录：[`docs/verification-c2-two-page-touch-ui.md`](docs/verification-c2-two-page-touch-ui.md)
+- **底部双 Tab 方案对比与选定稿**：[`docs/mockups/tabbar-options/board.html`](docs/mockups/tabbar-options/board.html)（方案 A / B / C 对比；已选定方案 A「标准底部导航 · 大胶囊」，单图 [`option-A.png`](docs/mockups/tabbar-options/option-A.png)）；验证记录：[`docs/verification-tabbar-nav-redesign.md`](docs/verification-tabbar-nav-redesign.md)
 - 历史概念稿：C1 一屏控制台 [`docs/mockups/compare.html`](docs/mockups/compare.html)（C1/C2/C3 对比）与 `docs/mockups/c1-console.*`（已被 C2 两页化取代，保留作设计过程记录）
 - 启动图标候选与最终方案 E：[`docs/icon-candidates/compare-icons.html`](docs/icon-candidates/compare-icons.html)（`icon-e.svg` 为最终采用）
-- OpenSpec 主 specs：`openspec/specs/`（`device-console-ui`、`touch-controls`、`scene-mode`、`app-scope` 等）；已归档变更：`openspec/changes/archive/2026-12-29-c1-console-ui/`、`openspec/changes/archive/2026-12-29-c2-two-page-touch-ui/`（含 proposal / design / specs / tasks）
+- OpenSpec 主 specs：`openspec/specs/`（`device-console-ui`、`touch-controls`、`scene-mode`、`app-scope` 等）；已归档变更：`openspec/changes/archive/2026-12-29-c1-console-ui/`、`openspec/changes/archive/2026-12-29-c2-two-page-touch-ui/`、`openspec/changes/archive/2026-12-29-tabbar-nav-redesign/`（含 proposal / design / specs / tasks）
 
 ## 权限说明
 
